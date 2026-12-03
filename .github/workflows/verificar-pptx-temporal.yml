@@ -1,0 +1,33 @@
+name: Verificar apertura de la presentación
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/verificar-pptx-temporal.yml'
+permissions:
+  contents: read
+jobs:
+  abrir:
+    name: Abrir y renderizar las 13 diapositivas
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar el lector independiente
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -qq install --no-install-recommends -y libreoffice-impress poppler-utils
+      - name: Abrir el PowerPoint y comprobar cada diapositiva
+        env:
+          PRESENTACION: 'FASE 3/Evidencias Grupales/Presentación Final del proyecto (Español).pptx'
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/presentacion"
+          mkdir -p "$out"
+          libreoffice "-env:UserInstallation=file://$RUNNER_TEMP/lo-fitsearch" --headless --nologo --convert-to pdf --outdir "$out" "$PRESENTACION"
+          output="$out/Presentación Final del proyecto (Español).pdf"
+          test -s "$output"
+          pages="$(pdfinfo "$output" | awk '/^Pages:/ {print $2}')"
+          test "$pages" = 13
+          rendered="$(pdfimages -list "$output" | awk 'NR>2 { print $1 }' | sort -un | wc -l)"
+          test "$rendered" = 13
+          printf 'LibreOffice abrió el PowerPoint y renderizó %s páginas con imagen.\n' "$pages"
