@@ -1,0 +1,34 @@
+name: Auditoría de dependencias del cierre
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/auditoria-cierre-temporal.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Auditoría npm (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [backend, frontend]
+    defaults:
+      run:
+        working-directory: FASE 2/Evidencias Proyecto/Evidencias de sistema/${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Consultar el registro npm
+        shell: bash
+        run: |
+          audit_status=0
+          npm audit --audit-level=high --json > "$RUNNER_TEMP/auditoria-npm.json" || audit_status=$?
+          node -e 'const r=require(process.argv[1]); if(r.error){ console.error(r.error.code,r.error.summary); process.exitCode=1; } else { console.log(JSON.stringify(r.metadata.vulnerabilities)); for(const [name,item] of Object.entries(r.vulnerabilities||{})){if(["high","critical"].includes(item.severity)) console.log(name,item.severity,item.range); }}' "$RUNNER_TEMP/auditoria-npm.json"
+          exit "$audit_status"
