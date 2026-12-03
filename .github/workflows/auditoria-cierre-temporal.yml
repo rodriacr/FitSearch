@@ -25,17 +25,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Obtener el parche oficial
+      - name: Resolver actualizaciones compatibles
         shell: bash
         run: |
-          npm view cross-spawn@7.1.0 --json > "$RUNNER_TEMP/cross-spawn.json"
-          node -e 'const m=require(process.argv[1]); console.log("CrossSpawnRegistry "+JSON.stringify({version:m.version,dependencies:m.dependencies,engines:m.engines,license:m.license,tarball:m.dist.tarball,integrity:m.dist.integrity}));' "$RUNNER_TEMP/cross-spawn.json"
-          npm update cross-spawn --package-lock-only --ignore-scripts --no-audit
-          node -e 'console.log("CrossSpawnCandidate "+JSON.stringify(require("./package-lock.json").packages["node_modules/cross-spawn"]))'
+          cp package-lock.json "$RUNNER_TEMP/original-lock.json"
+          npm view effect@latest version
+          npm view react-router@latest version
+          npm update cross-spawn react-router react-router-dom effect --package-lock-only --ignore-scripts --no-audit
+          node -e 'const a=require(process.argv[1]).packages,b=require("./package-lock.json").packages; const k=[...new Set([...Object.keys(a),...Object.keys(b)])]; const diff=k.filter(n=>JSON.stringify(a[n])!==JSON.stringify(b[n])).map(n=>[n,b[n]||null]); console.log("TargetedLockChanges "+JSON.stringify(diff));' "$RUNNER_TEMP/original-lock.json"
       - name: Consultar el registro npm
         shell: bash
         run: |
           audit_status=0
           npm audit --audit-level=high --json > "$RUNNER_TEMP/auditoria-npm.json" || audit_status=$?
-          node -e 'const r=require(process.argv[1]); if(r.error){ console.error(r.error.code,r.error.summary); process.exitCode=1; } else { console.log(JSON.stringify(r.metadata.vulnerabilities)); for(const [name,item] of Object.entries(r.vulnerabilities||{})){if(["high","critical"].includes(item.severity)) console.log(name,item.severity,item.range); }}' "$RUNNER_TEMP/auditoria-npm.json"
+          node -e 'const r=require(process.argv[1]); if(r.error){ console.error(r.error.code,r.error.summary); process.exitCode=1; } else { console.log(JSON.stringify(r.metadata.vulnerabilities)); for(const [name,item] of Object.entries(r.vulnerabilities||{})){if(["high","critical"].includes(item.severity)) console.log(name,item.severity,item.range,JSON.stringify(item.via.map(x=>typeof x==="string"?x:x.url))); }}' "$RUNNER_TEMP/auditoria-npm.json"
           exit "$audit_status"
