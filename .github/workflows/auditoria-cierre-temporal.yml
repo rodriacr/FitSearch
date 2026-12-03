@@ -25,6 +25,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Obtener el parche oficial
+        shell: bash
+        run: |
+          npm view cross-spawn@7.1.0 --json > "$RUNNER_TEMP/cross-spawn.json"
+          node -e 'const m=require(process.argv[1]); console.log("CrossSpawnRegistry "+JSON.stringify({version:m.version,dependencies:m.dependencies,engines:m.engines,license:m.license,tarball:m.dist.tarball,integrity:m.dist.integrity}));' "$RUNNER_TEMP/cross-spawn.json"
+          npm update cross-spawn --package-lock-only --ignore-scripts --no-audit
+          node -e 'console.log("CrossSpawnCandidate "+JSON.stringify(require("./package-lock.json").packages["node_modules/cross-spawn"]))'
       - name: Consultar el registro npm
         shell: bash
         run: |
