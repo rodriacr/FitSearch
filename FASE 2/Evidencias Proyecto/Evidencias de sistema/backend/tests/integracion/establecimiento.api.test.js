@@ -194,6 +194,16 @@ describe('GET /api/establecimientos/fotos/:fotoId', () => {
   });
 });
 
+test('GET /api/establecimientos/filtros devuelve el catálogo territorial aunque no haya gimnasios', async () => {
+  modelo.comunas.mockResolvedValue([]);
+  const res = await consulta('/api/establecimientos/filtros');
+  expect(res.status).toBe(200);
+  expect(res.body.regiones).toHaveLength(16);
+  expect(res.body.comunas).toHaveLength(346);
+  expect(res.body.regiones[0]).toMatchObject({ nombre: 'Arica y Parinacota', comunas: expect.arrayContaining(['Arica']) });
+  expect(res.body.regiones.at(-1)).toMatchObject({ nombre: 'Magallanes', comunas: expect.arrayContaining(['Antártica']) });
+});
+
 test('filtra por región con cualquiera de sus comunas y rechaza una región que no existe', async () => {
   modelo.listar.mockResolvedValue({ filas: [], total: 0 });
   expect((await consulta('/api/establecimientos?region=Valpara%C3%ADso')).status).toBe(200);
