@@ -85,6 +85,11 @@
 
 /* El inicio prioriza la actividad diaria y mantiene la búsqueda siempre a mano. */
 .inicio { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hero" "panel" "especialidades" "destacados" "banner"; }
+/* Aviso de perfil incompleto (04-12-2026): no tenía área ni estilos y quedaba como texto suelto al final del Inicio. */
+.inicio:has(> .inicio__aviso) { grid-template-areas: "aviso" "hero" "panel" "especialidades" "destacados" "banner"; }
+.inicio__aviso { grid-area: aviso; display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; padding: .85rem 1.1rem; border-radius: 16px; background: var(--color-info-fondo); color: var(--color-texto); }
+.inicio__aviso > .icono { flex: none; color: var(--color-primario); }
+.inicio__aviso p { flex: 1 1 16rem; margin: 0; font-size: .9rem; }
 .inicio__hero { min-height: 0; padding: 1.6rem; }
 .inicio__hero-texto { max-width: 40rem; }
 .inicio__hero-pregunta { font-size: clamp(1.65rem, 2.5vw, 2.35rem); }
