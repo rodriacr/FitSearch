@@ -1,0 +1,55 @@
+name: Verificar las 13 diapositivas del PR 121
+on:
+  push:
+    branches: [verify/cifras-presentacion-121]
+    paths: ['.github/workflows/render-presentacion-121.yml']
+permissions:
+  contents: write
+jobs:
+  render:
+    name: Renderizar, abrir y generar los tres formatos
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Preparar Chromium y verificadores
+        run: |
+          npm install playwright --no-audit --no-fund --prefix "$RUNNER_TEMP/deck"
+          if ! command -v google-chrome >/dev/null; then
+            "$RUNNER_TEMP/deck/node_modules/.bin/playwright" install --with-deps chromium
+          fi
+          python -m pip install pypdf Pillow
+          sudo apt-get -qq update
+          sudo apt-get -qq install --no-install-recommends -y libreoffice-impress poppler-utils
+      - name: Renderizar HTML y generar PowerPoint y PDF
+        run: |
+          export PRESENTACION='FASE 3/Evidencias Grupales/Presentación Final del proyecto (Español)'
+          export DECK_TMP="$RUNNER_TEMP/deck"
+          export CHROME_BIN="$(command -v google-chrome || true)"
+          node .github/presentacion-121-render.cjs
+          python .github/presentacion-121-export.py
+          mkdir -p "$DECK_TMP/office"
+          libreoffice "-env:UserInstallation=file://$RUNNER_TEMP/fitsearch-office" --headless --convert-to pdf --outdir "$DECK_TMP/office" "$PRESENTACION.pptx"
+          informe="$DECK_TMP/office/Presentación Final del proyecto (Español).pdf"
+          test "$(pdfinfo "$informe" | awk '/^Pages:/ {print $2}')" = 13
+          test "$(pdfimages -list "$informe" | awk 'NR>2 { print $1 }' | sort -un | wc -l)" = 13
+          pdftotext "$PRESENTACION.pdf" "$DECK_TMP/presentacion.txt"
+          grep -F '1.708' "$DECK_TMP/presentacion.txt"
+          grep -F 'Javier Badilla' "$DECK_TMP/presentacion.txt"
+          ! grep -E '1\.248|695 backend|553 frontend|83 PR' "$DECK_TMP/presentacion.txt"
+          mkdir -p 'drive-121/3 - Presentación final actualizada'
+          cp "$PRESENTACION.html" "$PRESENTACION.pdf" "$PRESENTACION.pptx" 'drive-121/3 - Presentación final actualizada/'
+      - name: Guardar la sección 3 para Drive
+        uses: actions/upload-artifact@v4
+        with:
+          name: Drive 05-12-2026 - Sección 3 - presentación verificada
+          path: drive-121/
+          retention-days: 30
+      - name: Guardar los archivos para revisar el resultado
+        run: |
+          git add -- 'FASE 3/Evidencias Grupales/Presentación Final del proyecto (Español).pdf' 'FASE 3/Evidencias Grupales/Presentación Final del proyecto (Español).pptx' .github/presentacion-121-vistas/
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Verificar PDF y PowerPoint renderizados desde el HTML actualizado'
+          git push origin HEAD:verify/cifras-presentacion-121
