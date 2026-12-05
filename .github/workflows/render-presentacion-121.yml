@@ -1,4 +1,4 @@
-name: Verificar las 13 diapositivas del PR 121
+name: Verificar las 13 diapositivas del PR 121 con logo Duoc UC
 on:
   push:
     branches: [verify/cifras-presentacion-121]

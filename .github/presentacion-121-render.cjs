@@ -28,7 +28,18 @@ async function render() {
       const required = { 1: '48 gimnasios', 5: '38 modelos', 6: '102 PR fusionados', 7: '1.708', 8: 'Javier Badilla', 10: '310 casos aprobados', 11: '24 h' };
       if (required[index] && !visibleText.includes(required[index])) throw new Error('Falta texto visible en diapositiva ' + index);
       if (/1\.248|280\s*\/\s*281|83 PR/.test(visibleText)) throw new Error('Cifra anterior en diapositiva ' + index);
-      speakerNotes.push(await active.locator('aside.notes p').allTextContents());
+      const signature = active.getByRole('img', { name: 'Duoc UC', exact: true });
+      if (await signature.count() !== 1) throw new Error('Falta el logo de Duoc UC en diapositiva ' + index);
+      await signature.evaluate(element => {
+        const background = getComputedStyle(element).backgroundImage;
+        const logo = new Image();
+        logo.src = background.slice(5, -2);
+        return logo.decode();
+      });
+      const presenter = await active.getAttribute('data-who');
+      const language = await active.getAttribute('data-lang');
+      const cue = 'Presenta: ' + presenter + (language === 'EN' ? ' · Guion en inglés' : '');
+      speakerNotes.push([cue, ...await active.locator('aside.notes p').allTextContents()]);
       await page.screenshot({ path: path.join(work, index + '.png'), animations: 'disabled' });
       await page.pdf({ path: path.join(work, index + '.pdf'), preferCSSPageSize: true, printBackground: true, pageRanges: '1' });
       report.push(await active.evaluate(slide => ({

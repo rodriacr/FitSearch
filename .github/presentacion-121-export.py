@@ -118,7 +118,7 @@ with zipfile.ZipFile(ppt) as archive:
         assert term not in exported, term
 
 proof = Path(".github/presentacion-121-vistas")
-proof.mkdir()
+proof.mkdir(exist_ok=True)
 for number, (first, last) in enumerate(((1, 4), (5, 8), (9, 12), (13, 13)), 1):
     height = 792 if last > first else 396
     page = Image.new("RGB", (1408 if last > first else 704, height), "#111827")
