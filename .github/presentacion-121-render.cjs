@@ -1,4 +1,3 @@
-const fs = require('node:fs/promises');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const work = process.env.DECK_TMP;
@@ -17,7 +16,6 @@ async function render() {
     }
     if (await page.locator('.slide').count() !== 13) throw new Error('El HTML debe tener 13 diapositivas');
     const report = [];
-    const speakerNotes = [];
     for (let index = 1; index <= 13; index++) {
       await page.evaluate(n => { location.hash = String(n); }, index);
       const active = page.locator('.slide').nth(index - 1);
@@ -36,10 +34,7 @@ async function render() {
         logo.src = background.slice(5, -2);
         return logo.decode();
       });
-      const presenter = await active.getAttribute('data-who');
-      const language = await active.getAttribute('data-lang');
-      const cue = 'Presenta: ' + presenter + (language === 'EN' ? ' · Guion en inglés' : '');
-      speakerNotes.push([cue, ...await active.locator('aside.notes p').allTextContents()]);
+      if (!(await active.locator('aside.notes p').count())) throw new Error('Faltan guiones en el HTML');
       await page.screenshot({ path: path.join(work, index + '.png'), animations: 'disabled' });
       await page.pdf({ path: path.join(work, index + '.pdf'), preferCSSPageSize: true, printBackground: true, pageRanges: '1' });
       report.push(await active.evaluate(slide => ({
@@ -47,8 +42,6 @@ async function render() {
         images: slide.querySelectorAll('img').length,
       })));
     }
-    if (speakerNotes.some(paragraphs => !paragraphs.length)) throw new Error('Faltan notas');
-    await fs.writeFile(path.join(work, 'notes.json'), JSON.stringify(speakerNotes), 'utf8');
     console.log(JSON.stringify({ fontNames, slides: report }, null, 2));
   } finally {
     await browser.close();

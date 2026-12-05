@@ -1,6 +1,5 @@
 import copy
 import io
-import json
 import os
 import posixpath
 import sys
@@ -14,7 +13,6 @@ from pypdf import PdfReader, PdfWriter
 work = Path(os.environ["DECK_TMP"])
 base = Path(os.environ["PRESENTACION"])
 ppt = Path(str(base) + ".pptx")
-notes = json.loads((work / "notes.json").read_text(encoding="utf-8"))
 
 writer = PdfWriter()
 for index in range(1, 14):
@@ -54,7 +52,7 @@ def relationship_targets(archive, filename):
         for item in ET.fromstring(xml).findall(f"{{{package}}}Relationship")
     }
 
-def replace_notes(original, paragraphs):
+def clear_notes(original):
     root = ET.fromstring(original)
     bodies = []
     for shape in root.iter(f"{{{presentation}}}sp"):
@@ -68,13 +66,9 @@ def replace_notes(original, paragraphs):
     properties = template.find(f"{{{drawing}}}pPr")
     for item in old:
         body.remove(item)
-    for paragraph in paragraphs:
-        element = ET.SubElement(body, f"{{{drawing}}}p")
-        if properties is not None:
-            element.append(copy.deepcopy(properties))
-        run = ET.SubElement(element, f"{{{drawing}}}r")
-        text = ET.SubElement(run, f"{{{drawing}}}t")
-        text.text = paragraph
+    element = ET.SubElement(body, f"{{{drawing}}}p")
+    if properties is not None:
+        element.append(copy.deepcopy(properties))
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 replacement = {}
@@ -82,7 +76,7 @@ with zipfile.ZipFile(ppt) as archive:
     root = ET.fromstring(archive.read("ppt/presentation.xml"))
     slip = relationship_targets(archive, "ppt/presentation.xml")
     order = [slip[item.attrib[f"{{{rels}}}id"]][1] for item in root.findall(f".//{{{presentation}}}sldId")]
-    assert len(order) == len(notes) == 13
+    assert len(order) == 13
     for index, filename in enumerate(order, 1):
         slide = ET.fromstring(archive.read(filename))
         slide_rels = relationship_targets(archive, filename)
@@ -99,7 +93,7 @@ with zipfile.ZipFile(ppt) as archive:
                 image.convert("RGB").save(stream, format="JPEG", quality=94, optimize=True)
                 replacement[image_file] = stream.getvalue()
         note_file, = (target for kind, target in slide_rels.values() if kind == "notesSlide")
-        replacement[note_file] = replace_notes(archive.read(note_file), notes[index - 1])
+        replacement[note_file] = clear_notes(archive.read(note_file))
     with zipfile.ZipFile(work / "presentation.pptx", "w", zipfile.ZIP_DEFLATED) as target:
         for member in archive.infolist():
             target.writestr(member, replacement.get(member.filename, archive.read(member)))
@@ -107,15 +101,14 @@ with zipfile.ZipFile(ppt) as archive:
 os.replace(work / "presentation.pptx", ppt)
 with zipfile.ZipFile(ppt) as archive:
     assert archive.testzip() is None
-    exported = " ".join(
-        text.text or ""
-        for file in replacement if file.endswith(".xml")
-        for text in ET.fromstring(archive.read(file)).iter(f"{{{drawing}}}t")
-    )
-    for term in ("2.185 ms", "1.121 ms", "51 versioned migrations", "Javier Badilla", "every ten minutes"):
-        assert term in exported, term
-    for term in ("1.248", "280 de 281", "33 versioned migrations"):
-        assert term not in exported, term
+    note_files = [file for file in replacement if file.endswith(".xml")]
+    assert len(note_files) == 13
+    for note_file in note_files:
+        root = ET.fromstring(archive.read(note_file))
+        for shape in root.iter(f"{{{presentation}}}sp"):
+            ph = shape.find(f".//{{{presentation}}}ph")
+            if ph is not None and ph.get("type") == "body":
+                assert not any((node.text or "").strip() for node in shape.iter(f"{{{drawing}}}t")), note_file
 
 proof = Path(".github/presentacion-121-vistas")
 proof.mkdir(exist_ok=True)
@@ -127,4 +120,4 @@ for number, (first, last) in enumerate(((1, 4), (5, 8), (9, 12), (13, 13)), 1):
             image.thumbnail((700, 392), Image.Resampling.LANCZOS)
             page.paste(image.convert("RGB"), ((offset % 2) * 704, (offset // 2) * 396))
     page.save(proof / f"{number}.jpg", quality=88, optimize=True)
-print("PDF de 13 páginas, PowerPoint de 13 diapositivas con 13 guiones y cuatro vistas para inspección.")
+print("PDF de 13 páginas, PowerPoint de 13 diapositivas sin guion y cuatro vistas para inspección.")
