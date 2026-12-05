@@ -688,7 +688,7 @@ aside.notes { display: none; }
   <div class="kick reveal"><b>02</b><span>Relevancia y objetivos</span></div>
   <div class="duoc-signature reveal" style="--d:.2s" role="img" aria-label="Duoc UC"></div>
   <h2 class="h l reveal" style="top:140px;width:1700px;--d:.1s">Un problema real, con <em>datos sensibles</em>.</h2>
-  <div class="panel impact reveal" style="--d:.2s"><div class="hd"><span>A quién impacta</span><span>48 gimnasios verificados · San Antonio y Melipilla</span></div>
+  <div class="panel impact reveal" style="--d:.2s"><div class="hd"><span>A quién impacta</span><span>48 gimnasios verificados</span></div>
     <ul>
       <li><b>Personas</b><span>que buscan orientación y profesionales cerca de su ubicación.</span></li>
       <li><b>Profesionales independientes</b><span>que necesitan visibilidad, agenda en línea y orden con sus clientes.</span></li>
@@ -831,7 +831,7 @@ aside.notes { display: none; }
   <div class="qa-line reveal" style="--d:.7s"><span class="ok">● OK</span><b>50 reservas simultáneas</b> al mismo horario: 1 creada (HTTP 201) y 49 rechazadas (HTTP 409). Además, <b>15 scripts</b> contra MySQL real y CI en cada pull request.</div>
   <aside class="notes">
     <p>El modelo de datos tiene 38 modelos y 51 migraciones versionadas con Prisma, y aplicamos el mismo esquema desde el repositorio. Cuidamos la integridad con claves foráneas, índices únicos y restricciones CHECK en las migraciones SQL. Las reservas usan transacciones con bloqueo. También la privacidad: el usuario comparte su progreso con consentimiento revocable, cada consulta queda registrada, y puede descargar sus datos o eliminar su cuenta.</p>
-    <p>En calidad: 1.708 pruebas automatizadas, 310 de 310 casos aprobados y 60 defectos registrados: 58 corregidos, 2 cerrados y ninguno abierto. Pasaron 15 scripts contra MySQL real. En la prueba local del 14 de noviembre, la búsqueda sin filtros obtuvo un p95 de 121 ms con 50 conexiones y 515 profesionales de prueba. De 50 solicitudes de reserva simultáneas por el mismo horario, una se creó (HTTP 201) y 49 fueron rechazadas (HTTP 409). Con 20 conexiones, el inicio de sesión dio un p95 de 2.185 ms en el Codespace del 11 de noviembre y de 1.121 ms en el equipo local del 14 de noviembre, con una meta de menos de 2.000 ms. En ese equipo, con 50 conexiones, el p95 fue de 2.753 ms.</p>
+    <p>En calidad: 1.708 pruebas automatizadas, 310 de 310 casos aprobados y 60 defectos registrados: 58 corregidos, 2 cerrados y ninguno abierto. Pasaron 15 scripts contra MySQL real. En la prueba local del 14 de noviembre, la búsqueda sin filtros obtuvo un p95 de 121 ms con 50 conexiones y 515 fichas de profesionales, 500 de ellas cargadas para la prueba. De 50 solicitudes de reserva simultáneas por el mismo horario, una se creó (HTTP 201) y 49 fueron rechazadas (HTTP 409). Con 20 conexiones, el inicio de sesión dio un p95 de 2.185 ms en el Codespace del 11 de noviembre y de 1.121 ms en el equipo local del 14 de noviembre, con una meta de menos de 2.000 ms. En ese equipo, con 50 conexiones, el p95 fue de 2.753 ms.</p>
   </aside>
 </section>
 
@@ -937,7 +937,7 @@ aside.notes { display: none; }
   <div class="ustep p reveal" style="left:1060px;--d:.65s"><span class="step">4</span><p><b>Atiende</b> y envía un plan de comidas por el chat.</p></div>
   <div class="ustep u reveal" style="left:1320px;--d:.75s"><span class="step">5</span><p><b>Guarda el plan</b>, registra comidas y peso y <b>comparte</b> su progreso.</p></div>
   <div class="ustep p reveal" style="left:1580px;--d:.85s"><span class="step">6</span><p><b>Consulta</b> el progreso compartido y sus reportes.</p></div>
-  <div class="sys reveal" style="--d:.9s">● Sistema: recordatorio por correo dentro de las últimas 24 h, si está habilitado</div>
+  <div class="sys reveal" style="--d:.9s">● Sistema: recordatorio por correo en las 24 h previas, si está habilitado</div>
   <div class="panel uc-alt2 reveal" style="--d:1s"><b>Flujo alternativo</b>Dos usuarios reservan el mismo horario a la vez: se crea una reserva y la otra persona recibe HTTP 409 y elige otro horario.</div>
   <aside class="notes">
     <p><b>Guion:</b> Nuestro caso de uso tiene dos actores con el mismo peso: el usuario y el profesional. El objetivo es reservar, atender y dar seguimiento a una cita de nutrición. Como precondición, el profesional está verificado y publicó sus horarios, y el usuario tiene su perfil. Paso uno: el usuario busca por especialidad y distancia. Paso dos: reserva un horario libre y escribe lo que necesita. Paso tres: el profesional confirma la reserva en su agenda, y el sistema revisa cada 10 minutos las citas confirmadas de las próximas 24 horas. Envía un recordatorio por correo cuando ambas partes lo tienen habilitado. Paso cuatro: el profesional atiende y envía un plan de comidas por el chat. Paso cinco: el usuario guarda el plan, registra sus comidas y su peso y comparte su progreso. Paso seis: el profesional consulta ese progreso y sus reportes. Flujo alternativo: si dos usuarios reservan el mismo horario a la vez, solo se crea una reserva. Ahora lo verán funcionando en vivo, desde los dos lados.</p>

@@ -1,4 +1,4 @@
-name: Verificar las 13 diapositivas finales del PR 121
+name: Verificar presentación final de FitSearch
 on:
   push:
     branches: [verify/cifras-presentacion-121]
