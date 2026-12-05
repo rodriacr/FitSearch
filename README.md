@@ -4,9 +4,7 @@ Plataforma web responsiva que conecta a personas que buscan mejorar su salud, co
 
 Proyecto Capstone (PTY4614) — Duoc UC, Escuela de Informática y Telecomunicaciones, sección 003D, sede Melipilla.
 
-> **Estado (24-11-2026):** Fase 2. El Sprint 5 (02 al 22-11-2026) terminó su período; su cierre formal sigue sujeto a las condiciones de `Sprint 5/Cierre_Tecnico_Sprint5_2026-11-16.md` (aceptaciones del PO, horas y acuerdos de retrospectiva). Después se integraron en main el menú lateral contraído (SC-40, PR #81), los ajustes de navegación y perfil (PR #82), la navegación, el tema oscuro y la portada (PR #84) y las mejoras aprobadas por el PO el 24-11-2026 (PR #85 a #91): límite de intentos e integración continua (SC-41), descargar mis datos y eliminar la cuenta (SC-42), historial de peso (SC-43), plan de comidas y «Plan de macronutrientes» (SC-44), compartir el progreso con un profesional (SC-45) y planes enviados por el chat (SC-46).
-
-Verificación en la integración continua sobre main: 696 pruebas backend, 553 frontend y los 13 scripts contra MySQL real aprobados. Planilla: 281 casos (CP-001 a CP-281), 280 aprobados y CP-025 pendiente de acceso real con Google. Registro de Defectos: 59, con 56 corregidos, 2 cerrados y 1 abierto (56). DAS 1.41, Plan de Pruebas 1.0.4 y Manual Técnico General 1.2. Pendiente: aceptación del PO de SC-40 a SC-46, revisión de otro integrante (DoD-04) y actualización manual del Drive.
+> **Estado al 03-12-2026.** Cierre técnico completado y entrega de evidencias de la Fase 3 registrada en Drive y Trello. La versión final está en `main`. La [sección de cierre](#cierre-del-proyecto--03-12-2026) reúne los resultados de las pruebas, la presentación y las validaciones pendientes.
 
 ## Equipo
 
@@ -20,7 +18,7 @@ Verificación en la integración continua sobre main: 696 pruebas backend, 553 f
 
 - Registro, inicio de sesión y perfiles de usuario y profesional (roles: usuario, profesional, administrador).
 - Directorio de profesionales y establecimientos con búsqueda geolocalizada, vista de mapa y lista.
-- Asistente de orientación en salud y bienestar (Groq, plan gratuito) que recomienda categorías de profesionales.
+- Asistente de orientación en salud y bienestar (Groq, plan gratuito) que recomienda profesionales reales (los más cercanos, los mejor evaluados o los verificados), resume cómo va el día y, si la persona lo autoriza, personaliza sus respuestas con su perfil.
 - Gestor de alimentación: registro de comidas en lenguaje natural y seguimiento de calorías y macronutrientes.
 - Reserva básica de horas: el profesional publica su disponibilidad y el usuario reserva indicando brevemente lo que necesita.
 - Despliegue con contenedores Docker.
@@ -75,7 +73,7 @@ FitSearch/
 │           ├── shared/            # Reglas y catálogos comunes a frontend y backend (reglas.json)
 │           ├── .env.example       # Variables de docker-compose.yml (FS-HU-11)
 │           └── docker-compose.yml # mysql + backend + frontend (backend/Dockerfile, frontend/Dockerfile)
-├── FASE 3/                # Evidencias de la Fase 3: diarios 3.1 y presentación final (HTML y PDF)
+├── FASE 3/                # Evidencias de la Fase 3: diarios 3.1 y presentación final (PPTX, PDF y HTML)
 └── README.md
 ```
 
@@ -172,7 +170,7 @@ La aplicación queda en `http://localhost:5173`. Vite reenvía las llamadas a `/
 
 ### Navegación de la aplicación
 
-Sin sesión, la raíz (`/`) muestra la portada pública. Después de registrarse (con correo o con Google), la cuenta elige una sola vez cómo usar FitSearch en `/elegir-perfil`: como usuario sigue al asistente de perfil de 4 pasos (`/perfil`) y como profesional entra a su propio espacio (`/profesional/inicio`). Cambiar el tipo de cuenta después lo hace un administrador.
+Sin sesión, la raíz (`/`) muestra la portada pública. Después de registrarse con correo o con Google, la persona elige una sola vez su tipo de cuenta en `/elegir-perfil`. Al confirmar, se abre el Inicio correspondiente (`/inicio` para usuarios y `/profesional/inicio` para profesionales) con el modal de bienvenida. Si necesita cambiar el tipo de cuenta, debe solicitarlo a un administrador.
 
 En la portada pública, «Más herramientas para tu bienestar» es una cinta horizontal de movimiento continuo y vuelta sin corte: muestra una tarjeta en móvil, dos desde 40rem, tres desde 64rem y cuatro desde 90rem. Avanza a 45px/s en ventanas del carrusel menores de 900px y a 70px/s en las mayores. Se puede arrastrar o recorrer con las flechas y pausar/reanudar. Se detiene con el foco dentro de la cinta, fuera de pantalla y en pestañas ocultas; con movimiento reducido solo se recorre manualmente. Conserva las cinco herramientas y sus destinos. Las copias visuales completan el ciclo sin repetir opciones para lectores de pantalla ni para Tab, y sus enlaces activan la herramienta correspondiente.
 
@@ -191,6 +189,8 @@ Las pantallas con sesión comparten una columna de navegación con la marca FitS
 La ruta `/profesionales` busca por texto (nombre, especialidad o palabra clave) y filtra por especialidad, comuna, distancia máxima, calificación mínima y modalidad, con orden por nombre, cercanía, calificación o cantidad de reseñas. Los filtros quedan en la dirección de la página para compartir la búsqueda; la ubicación del navegador se redondea a unos 100 m, se usa solo en memoria y nunca va en la dirección. Cada profesional tiene su ficha (`/profesionales/:id`) con reseñas, y la página `/favoritos` lista los guardados.
 
 Después de actualizar esta rama, ejecutar en backend `npm run db:generate` y `npm run db:migrate`. Para cargar **datos ficticios opcionales** (12 profesionales con comuna y modalidad, y reseñas de demostración), ejecutar primero `npm run db:seed` y luego `npm run db:seed:profesionales` (solo desarrollo; no crea credenciales de acceso).
+
+Para probar ambos directorios en las 346 comunas, ejecuta `npm run db:seed:directorios` en el backend **de desarrollo**, después de `npm run db:seed`. Crea un profesional sin credenciales y un gimnasio ficticio solo en las comunas que carecen del resultado correspondiente. Las fichas llevan «de prueba» en el nombre y sus coordenadas son referenciales. [Fuente de coordenadas comunales](https://github.com/altazor-1967/Comunas-de-Chile/blob/master/Latitud%20-%20Longitud%20Chile.csv).
 
 Detalle de la entrega original del listado: [FS-HU-03 — Listado de profesionales](FASE%202/Evidencias%20Proyecto/Evidencias%20de%20documentaci%C3%B3n/Sprint%202/FS-HU-03_Listado_profesionales.md).
 
@@ -212,8 +212,8 @@ Detalle de la entrega original del listado: [FS-HU-03 — Listado de profesional
 | PUT | `/api/profesionales/mi-ficha` | Bearer JWT (rol profesional) | Crea o actualiza la ficha propia: especialidad, modalidad y descripción. Presencial y ambas requieren comuna, dirección y coordenadas dentro de Chile (SC-28). Solo online guarda comuna, dirección, establecimiento y coordenadas en null, aunque el cuerpo incluya una ubicación anterior (FS-HU-04, SC-24) |
 | GET | `/api/profesionales/mi-ficha/ubicacion` | Bearer JWT (rol profesional) | Coordenadas de la `comuna` y la `direccion` de atención, buscadas en Nominatim (OpenStreetMap) con una consulta por segundo y caché de 24 horas; responde `lat`, `lng`, la `precision` (`exacta`, `calle` o `comuna`) y lo que encontró; 404 si la comuna no existe en Chile y 503 si Nominatim no responde (FS-HU-04, SC-28) |
 | GET | `/api/clima` | Bearer JWT (rol profesional) | Clima actual para el Inicio del profesional (Open-Meteo, caché de 30 minutos). Usa las coordenadas de la ficha presencial; sin ubicación o si atiende solo online, usa Santiago como referencia |
-| GET | `/api/profesionales` | Bearer JWT (rol usuario) | Listado paginado (12 por página) con `q`, `especialidad`, `region` (una de las 16 regiones de `shared/regiones.json`), `comuna`, `modalidad`, `calificacionMin`, `distanciaKm` (2, 5, 10 o 25, requiere `lat` y `lng`), `orden` (`nombre`, `cercania`, `calificacion`, `resenas`), `pagina` y `limite`; devuelve `profesionales`, `total`, `totalPaginas` y `hayMas` |
-| GET | `/api/profesionales/filtros` | Bearer JWT (rol usuario) | Especialidades, regiones con sus comunas y comunas disponibles para los filtros (las comunas con su nombre oficial) |
+| GET | `/api/profesionales` | Bearer JWT (rol usuario) | Listado paginado (12 por página) con `q`, `especialidad`, `region` (una de las 16 regiones de `shared/regiones.json`), `comuna`, `modalidad`, `calificacionMin`, `verificado` (`true`: solo verificados, SC-47), `distanciaKm` (2, 5, 10 o 25, requiere `lat` y `lng`), `orden` (`nombre`, `cercania`, `calificacion`, `resenas`), `pagina` y `limite`; devuelve `profesionales`, `total`, `totalPaginas` y `hayMas` |
+| GET | `/api/profesionales/filtros` | Bearer JWT (rol usuario) | Especialidades disponibles y catálogo completo de regiones y comunas |
 | GET | `/api/profesionales/:id` | Bearer JWT | Ficha pública, resumen de calificaciones, reseña propia y si la persona puede calificar |
 | PATCH | `/api/profesionales/:id/verificar` | Bearer JWT (rol administrador) | Compatibilidad FS-HU-12: requiere solicitud pendiente, cuenta activa, RUT e identidad/título actuales; responde `{ id, verificado: true }`, 409 sin requisitos o 404 si no existe |
 | GET | `/api/profesionales/:id/resenas` | Bearer JWT | Reseñas paginadas (5 por página) con el autor abreviado |
@@ -223,10 +223,10 @@ Detalle de la entrega original del listado: [FS-HU-03 — Listado de profesional
 | PUT | `/api/favoritos/:profesionalId` | Bearer JWT (rol usuario) | Guarda un favorito (idempotente) |
 | DELETE | `/api/favoritos/:profesionalId` | Bearer JWT (rol usuario) | Quita un favorito (idempotente) |
 | GET | `/api/establecimientos` | Bearer JWT (rol usuario) | Centros de salud o gimnasios activos (FS-HU-25): `categoria` obligatoria (`centro_salud` o `gimnasio`), `region`, `comuna`, `distanciaKm` (2, 5, 10 o 25, requiere `lat` y `lng`), `orden` (`nombre` o `cercania`), `pagina` y `limite`; cada uno trae su dirección, ubicación, `distanciaKm` y `totalProfesionales` |
-| GET | `/api/establecimientos/filtros` | Bearer JWT (rol usuario) | Regiones con sus comunas y comunas con establecimientos activos de la `categoria` |
+| GET | `/api/establecimientos/filtros` | Bearer JWT (rol usuario) | Catálogo completo de regiones y comunas |
 | GET | `/api/establecimientos/:id` | Bearer JWT (rol usuario) | Ficha de un establecimiento activo con sus profesionales asociados (nombre, especialidad, modalidad y si está verificado); 404 si no existe o se desactivó |
 
-**Filtro por región (14-11-2026):** en Profesionales, Centros de salud y Gimnasios se elige primero la región y la lista de comunas muestra solo las de esa región; si la comuna elegida no es de la región nueva, se quita. Solo aparecen regiones y comunas con resultados. La lista oficial de las 16 regiones y 346 comunas (según el Código Único Territorial) está en `shared/regiones.json`; una comuna guardada sin tildes o en minúsculas (por ejemplo «san antonio») se reconoce y se muestra con su nombre oficial.
+**Filtro por región:** en Profesionales y Gimnasios están disponibles las 16 regiones y 346 comunas de `shared/regiones.json`. Al elegir una región, se muestran sus comunas. Si la comuna elegida pertenece a otra región, se quita la selección.
 
 Las rutas de la agenda y las reservas (`/api/disponibilidades`, `/api/profesionales/:id/disponibilidades` y `/api/reservas`) se describen en su sección, más abajo. Las del panel del administrador están bajo `/api/administrador` y las solicitudes y documentos de verificación del profesional bajo `/api/verificaciones` (FS-HU-12).
 
@@ -302,9 +302,9 @@ Con esto Clientes, Mensajes, Reportes y Configuración del profesional dejan de 
 
 La usuaria o el usuario conversa en `/asistente` con un asistente de orientación general en salud, alimentación y actividad física: historial de conversaciones (las fijadas primero), sugerencias, acciones rápidas y un aviso permanente de que no reemplaza a un profesional. Solo ante una situación crítica (por ejemplo, un hueso roto o dificultad para respirar) la respuesta indica llamar al SAMU (131), y ante señales de riesgo suicida, al *4141; la API lo agrega aunque el modelo no lo diga, y las molestias leves no llevan ese aviso (SC-26). Cada cuenta puede enviar 30 mensajes por día (hora de Chile); borrar una conversación no devuelve el cupo.
 
-El proveedor es Groq, con plan gratuito y una API compatible con OpenAI (DAS 1.25, D33, SC-25). El backend usa un cliente genérico, así que otro proveedor compatible se configura solo con `IA_URL_BASE`, `IA_MODELO` e `IA_API_KEY`. Al proveedor solo viajan las instrucciones del asistente y los últimos 10 mensajes de la conversación: nunca el perfil ni la información de salud. Sin `IA_API_KEY` el asistente responde en modo de prueba.
+El proveedor es Groq, con plan gratuito y una API compatible con OpenAI (DAS 1.25, D33, SC-25). El backend usa un cliente genérico, así que otro proveedor compatible se configura solo con `IA_URL_BASE`, `IA_MODELO` e `IA_API_KEY`. Al proveedor solo viajan las instrucciones del asistente y los últimos 10 mensajes de la conversación; el perfil, y aparte la información de salud, solo si la persona lo autoriza (SC-47), y nunca el nombre, el correo ni el teléfono. Sin `IA_API_KEY` el asistente responde en modo de prueba.
 
-Cuando corresponde, el asistente recomienda una de las especialidades activas del catálogo que administra el administrador (FS-HU-30): el modelo lo marca en una línea final, el backend lo valida, lo quita del texto y lo guarda en `mensajes.especialidad`, y la pantalla muestra una tarjeta «Ver …» que abre `/profesionales` filtrado por esa especialidad (FS-HU-08, DAS D34). El banner «¿Necesitas una recomendación?» del menú abre un chat nuevo con la pregunta ya escrita (`/asistente/nuevo?inicio=profesional`).
+Cuando corresponde, el asistente recomienda una de las especialidades activas del catálogo que administra el administrador (FS-HU-30): el modelo lo marca en una línea final, el backend lo valida, lo quita del texto y lo guarda en `mensajes.especialidad`, y bajo la respuesta la pantalla muestra profesionales reales de esa especialidad (FS-HU-08, DAS D34; desde la SC-47, ver más abajo). El banner «¿Necesitas una recomendación?» del menú abre un chat nuevo con la pregunta ya escrita (`/asistente/nuevo?inicio=profesional`).
 
 Antes de iniciar el backend, ejecutar `npm run db:generate` y `npm run db:migrate`: la migración `20261021120000_asistente_ia` agrega `conversaciones`, `mensajes` y `uso_asistente` sin borrar datos existentes, y `20261022120000_recomendacion_profesional` agrega la columna `mensajes.especialidad`.
 
@@ -317,6 +317,54 @@ Antes de iniciar el backend, ejecutar `npm run db:generate` y `npm run db:migrat
 | POST | `/api/asistente/conversaciones/:id/mensajes` | Bearer JWT (rol usuario) | Envía un `mensaje` y devuelve la respuesta (201), con la `especialidad` recomendada o `null` y los alimentos agregados en `comidasAgregadas`; 429 al llegar al límite diario y 503 si el proveedor falla (el mensaje no se guarda) |
 | PATCH | `/api/asistente/conversaciones/:id` | Bearer JWT (rol usuario) | Fija o desfija con `fijada` (máximo 5 fijadas; 409 al superar) |
 | DELETE | `/api/asistente/conversaciones/:id` | Bearer JWT (rol usuario) | Elimina la conversación y sus mensajes (204) |
+| PATCH | `/api/asistente/mensajes/:id` | Bearer JWT (rol usuario) | SC-47: guarda la `valoracion` de una respuesta (1, -1 o `null`) y la `modalidad` (`presencial` u `online`) y el `criterio` (`cercania`, `calificacion` o `verificados`) elegidos en la tarjeta; 404 si es ajena, 409 si la respuesta no recomienda profesionales y 400 si se pide online por cercanía |
+| PUT | `/api/asistente/permiso-perfil` | Bearer JWT (rol usuario) | SC-47: guarda el `permiso` para usar el perfil (`no`, `perfil` o `perfil_salud`) |
+
+### Mejora del asistente de IA (SC-47, 26-11-2026)
+
+- **Profesionales reales, no un filtro.** Cuando la persona necesita un profesional, bajo la respuesta aparece una tarjeta con la especialidad recomendada:
+  - Si no dijo cómo quiere atenderse, pregunta **«¿Cómo prefieres atenderte?»** (presencial u online). Si ya lo dijo («cerca de mi casa», «online», «con buenas reseñas», «verificado»), el backend lo detecta en sus mensajes y no pregunta.
+  - **Presencial:** pide la ubicación del navegador (solo en memoria) y muestra los 3 más cercanos a menos de 25 km. Si no hay cercanos, o si niega la ubicación, lleva al buscador con la especialidad y la modalidad ya filtradas, como antes.
+  - **Online:** muestra los 3 mejor evaluados.
+  - Las pestañas permiten ver «Más cerca», «Mejor evaluados» o solo «Verificados», y «Con hora hoy», sin gastar mensajes. Lo elegido se recuerda al volver a la conversación.
+  - **Reservar en el chat:** cada profesional tiene «Reservar» con sus próximas horas; el mensaje parte con lo que escribió la persona y la reserva queda hecha recién al confirmar, con las mismas reglas que en la ficha.
+  - La IA solo elige la especialidad: los nombres, las estrellas, la verificación y las horas salen de la base de datos, así que nunca inventa profesionales.
+- **«¿Cómo voy hoy?»:** el modelo llama a la función `resumen_del_dia` y el backend responde con las calorías, los macronutrientes y el agua de hoy frente al plan, más un consejo. Los datos del día no viajan a la IA.
+- **«¿Te sirvió?»:** cada respuesta se valora con 👍 o 👎; el panel del administrador muestra el porcentaje de respuestas útiles de los últimos 7 días.
+- **Sugerencias para seguir** bajo la última respuesta (por ejemplo, «¿Cómo voy hoy?»).
+- **Respuesta en vivo:** el texto aparece mientras se escribe (Server-Sent Events con `Accept: text/event-stream` en los mismos POST; eventos `texto`, `fin` y `error`).
+- **Perfil solo con permiso:** antes de empezar, el asistente pregunta si puede usar los datos del perfil (edad, sexo, peso, estatura, actividad física, objetivo, comidas al día, horas de sueño y plan del día) y, con una casilla aparte, la información de salud. Se cambia bajo el campo del mensaje, se incluye en «Mis datos» y se borra al eliminar la cuenta.
+- Migraciones `20261126120000_mejora_asistente` (columnas `modalidad`, `criterio`, `resumen_dia` y `valoracion` en `mensajes`) y `20261126130000_permiso_perfil_asistente` (`permiso_perfil_ia` y `permiso_perfil_ia_fecha` en `usuarios`), con restricciones CHECK. DAS 1.42 (D48 a D50).
+- Evidencia: [Mejora del asistente de IA](FASE%202/Evidencias%20Proyecto/Evidencias%20de%20documentaci%C3%B3n/Plan%20de%20Pruebas/Mejora_Asistente_IA_2026-11-26.md).
+
+### Mejoras del feedback de una usuaria (SC-49, 27-11-2026)
+
+Una usuaria probó FitSearch y pidió doce mejoras, aprobadas por el PO (DAS 1.43, D51 a D56):
+
+- **Buscador en toda la aplicación.** «Buscar en FitSearch» (Inicio) responde con tus datos (próxima cita, cuánto peso has bajado, calorías y agua de hoy), acciones concretas (registrar una comida, meta de peso, confirmar o anular una hora, documentos, configuración, cambiar de cuenta), secciones y especialidades. Con el campo vacío ofrece ideas. «Preguntarle al asistente IA» queda al final, aparte, y abre el asistente con la pregunta escrita (`/asistente/nuevo?pregunta=`).
+- **Accesos a las citas.** «Consultar hora», «Confirmar hora» y «Anular hora» en el Inicio y en la portada (sin sesión, piden iniciar sesión y vuelven a la opción).
+- **Tarjetas de especialidad que se expanden.** Las cinco especialidades del catálogo explican qué hacen, cuándo conviene consultarlas y qué esperar.
+- **Confirmación de asistencia.** El recordatorio de 24 h invita a confirmar; en Mis citas, el grupo «Confirmar asistencia». El profesional recibe un correo (si mantiene los avisos) y un mensaje automático en el chat, y su agenda muestra «Asistencia confirmada».
+- **Comidas por unidad casera.** Plato, porción, taza, vaso, unidad, cucharada, cucharadita, mililitros o litros. Los gramos salen de tu medida propia, de la del alimento (94 equivalencias cargadas) o de la general; puedes ajustar «1 plato = 180 g» y recordarlo.
+- **«Antes de elegir».** Se abre como ventana al entrar a Profesionales, con «Entendido» y «No volver a mostrar»; el recuadro sigue al final de la página.
+- **Varios lugares de atención.** El profesional agrega otros lugares en su perfil (hasta 4) y elige el lugar al publicar horarios; nunca chocan entre lugares. El mapa dibuja un marcador por lugar, el detalle ofrece «Ver horas en …» y la reserva tiene una agenda por lugar. El buscador mide la distancia al lugar más cercano y filtra por la comuna de cualquiera.
+- **«Mis documentos».** Recetas, licencias, exámenes y otros papeles (PDF, JPG o PNG de hasta 5 MB), agrupados por quién los entregó. Se suben o se guardan desde el chat («Guardar en mis documentos»); el profesional y la persona se envían documentos por el chat. El Inicio muestra los últimos tres bajo «Próximas citas». Los archivos van en `DOCUMENTS_STORAGE_DIR` (por defecto `backend/storage/documentos`, fuera de Git; `docker-compose.yml` agrega su volumen).
+- **RUT único por tipo de cuenta.** Con dígito verificador, guardado sin puntos y con guion. La cuenta de usuario lo indica al reservar su primera hora (o en su información personal); la profesional, en su verificación. El profesional ve el RUT del paciente en su agenda.
+- **«Otra» condición médica** con su descripción.
+- **Cambiar de cuenta sin cerrar sesión** desde «Más › Cambiar de cuenta», en celular y escritorio: las cuentas quedan guardadas en el navegador (con «Recordarme» o solo hasta cerrarlo), se agregan iniciando sesión una vez y se pueden quitar del equipo. «Cerrar sesión» cierra solo la cuenta activa y pasa a la siguiente.
+- Migraciones `20261127120000_condicion_otra_salud`, `20261127121000_asistencia_confirmada`, `20261127122000_unidades_comidas`, `20261127123000_rut_unico`, `20261127124000_documentos_usuario` y `20261127125000_lugares_profesional`.
+
+| Método | Ruta | Acceso | Descripción |
+|---|---|---|---|
+| GET | `/api/auth/sesion` | Bearer JWT | Datos vigentes de la cuenta del token (para cambiar a una cuenta guardada) |
+| POST | `/api/reservas/:id/asistencia` | Bearer JWT (rol usuario) | Confirma la asistencia a una cita confirmada y futura; 409 si está pendiente, cancelada o pasada |
+| GET, POST | `/api/documentos` | Bearer JWT (usuario o profesional) | Lista los documentos propios (y los profesionales con chat) o sube uno: archivo binario con `tipo`, `titulo`, `emisor`, `profesionalId`, `fechaDocumento`, `nota` y `nombre` en la consulta |
+| GET, DELETE | `/api/documentos/:id/archivo`, `/api/documentos/:id` | Bearer JWT (dueño) | Descarga o elimina un documento propio |
+| POST | `/api/chats/:id/documentos` | Bearer JWT (participante) | Envía un documento por el chat |
+| GET, POST | `/api/chats/:id/mensajes/:mensajeId/archivo`, `…/guardar-documento` | Bearer JWT (participante) | Abre el documento del mensaje o lo guarda en «Mis documentos» (quien lo recibe, una vez) |
+| GET, POST, DELETE | `/api/profesionales/mi-ficha/lugares` | Bearer JWT (rol profesional) | Lista, agrega (con `nombre`, `comuna` y `direccion`) o quita otros lugares de atención |
+
+- Evidencia: [Mejoras del feedback de una usuaria](FASE%202/Evidencias%20Proyecto/Evidencias%20de%20documentaci%C3%B3n/Plan%20de%20Pruebas/Feedback_Usuaria_2026-11-27.md).
 
 ### Comidas — FS-HU-09 y FS-HU-10
 
@@ -474,6 +522,24 @@ El profesional (por ejemplo, un nutricionista) envía un plan por el chat y la p
 - Rutas `POST /api/chats/:id/planes` y `POST /api/chats/:id/mensajes/:mensajeId/guardar`. Columnas `adjunto` (JSON) y `guardado_en` en `mensajes_chat` (migración `20261124160000_planes_por_chat`). La descarga de «Mis datos» incluye los planes recibidos.
 - `npm run test:mysql:planes-chat` lo comprueba con MySQL real (18 comprobaciones). Evidencia: [Planes por el chat](FASE%202/Evidencias%20Proyecto/Evidencias%20de%20documentaci%C3%B3n/Plan%20de%20Pruebas/Planes_Por_Chat_2026-11-24.md).
 
+## Cierre del proyecto — 03-12-2026
+
+La versión de cierre reúne la portada actualizada, los tres espacios de FitSearch, el directorio de gimnasios y los buscadores sincronizados con sus mapas. Al seleccionar un marcador, la tarjeta se mantiene resaltada al cambiar de página. En móvil, el detalle bajo el mapa ofrece «Ver en la lista».
+
+La agenda distingue lugares de atención. Mis citas reúne los documentos por profesional y ofrece filtros plegables, igual que Reservas del profesional. Comidas compara los planes y admite guardar propuestas del asistente. Los asistentes de usuario, profesional y administración respetan los permisos de cada espacio. Los reportes de administración usan información agregada.
+
+La revisión del 03-12-2026 aprobó 976 pruebas de backend, 731 de frontend, 15 scripts contra MySQL y 15 recorridos de extremo a extremo en el navegador con los tres roles. También se verificó la compilación de producción. En ese corte, el esquema tenía 38 modelos Prisma y 50 migraciones.
+
+El [PR #110](https://github.com/rodriacr/FitSearch/pull/110) añadió una migración de datos para corregir la asociación del Instagram de Power Fitness. El esquema conserva los 38 modelos y suma 51 migraciones.
+
+La [revisión de cierre y sus evidencias](FASE%202/Evidencias%20Proyecto/Evidencias%20de%20documentaci%C3%B3n/Plan%20de%20Pruebas/Cierre_Tecnico_FitSearch_2026-12-03.md) contiene los escenarios verificados, las capturas y los límites de la revisión de servicios externos.
+
+La versión de cierre y la actualización de la presentación se fusionaron en `main` con las comprobaciones de GitHub Actions aprobadas. [PR #106](https://github.com/rodriacr/FitSearch/pull/106) y [PR #107](https://github.com/rodriacr/FitSearch/pull/107).
+
+La Fase 3 reúne los tres diarios de reflexión y la presentación original de 13 diapositivas. [Presentación final en PowerPoint](FASE%203/Evidencias%20Grupales/Presentaci%C3%B3n%20Final%20del%20proyecto%20%28Espa%C3%B1ol%29.pptx).
+
+Queda por incorporar la fotografía de la validación en la diapositiva 8. El Product Owner dio el visto bueno final a [SC-49](https://trello.com/c/wHzMT2Hi).
+
 ## Pruebas
 
 ```bash
@@ -501,7 +567,7 @@ cd backend && npm run test:carga
 
 Crea 500 profesionales temporales, mide la búsqueda, la ficha y el inicio de sesión con varias conexiones simultáneas (`CARGA_CONEXIONES`, por defecto 20) y prueba 50 reservas simultáneas sobre el mismo horario: cumple solo con 1 respuesta 201 y 49 respuestas 409, sin errores de red ni otros estados. Al terminar borra solo lo que creó en esa ejecución (las cuentas por la marca de sus correos y los centros por sus IDs). Con `-- --guardar-evidencia` guarda el resultado en `Plan de Pruebas`. Si el resultado es «NO CUMPLE» o «ERROR», o si la limpieza deja datos, termina con código 1, después de limpiar y guardar la evidencia (revisión del PR #51, 14-11-2026).
 
-Del mismo modo, `npm run test:mysql:asistente` comprueba el límite diario del asistente con solicitudes simultáneas y `npm run test:mysql:comidas` comprueba que los alimentos pedidos en el chat y los mensajes se guarden juntos o no se guarde nada. Ninguna de las dos consulta al proveedor de IA. Las dos muestran el resultado en la consola y solo reescriben su evidencia en `Plan de Pruebas` si se agrega la opción, por ejemplo `npm run test:mysql:comidas -- --guardar-evidencia`. `npm run test:mysql:plan` comprueba el plan de alimentación, la lista de personalizados, la meta de peso y las restricciones de sus tablas. `npm run test:mysql:especialidades` comprueba que guardar una ficha y eliminar su especialidad al mismo tiempo no deje la ficha con una especialidad inexistente: una de las dos operaciones espera a la otra (revisión del PR #42).
+Del mismo modo, `npm run test:mysql:asistente` comprueba el límite diario del asistente con solicitudes simultáneas (y, desde la SC-47, la modalidad y el orden de la recomendación, el resumen del día, la valoración y el permiso del perfil con sus restricciones) y `npm run test:mysql:comidas` comprueba que los alimentos pedidos en el chat y los mensajes se guarden juntos o no se guarde nada. Ninguna de las dos consulta al proveedor de IA. Las dos muestran el resultado en la consola y solo reescriben su evidencia en `Plan de Pruebas` si se agrega la opción, por ejemplo `npm run test:mysql:comidas -- --guardar-evidencia`. `npm run test:mysql:plan` comprueba el plan de alimentación, la lista de personalizados, la meta de peso y las restricciones de sus tablas. `npm run test:mysql:feedback` comprueba con MySQL real las mejoras de la SC-49 (otra condición médica, RUT al reservar, asistencia, comidas por unidad, documentos y lugares de atención, con la geocodificación simulada). `npm run test:mysql:especialidades` comprueba que guardar una ficha y eliminar su especialidad al mismo tiempo no deje la ficha con una especialidad inexistente: una de las dos operaciones espera a la otra (revisión del PR #42).
 
 ## Edición de los perfiles (14-11-2026)
 

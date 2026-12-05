@@ -72,10 +72,13 @@ async function dashboard(ahora = new Date()) {
   const semana = [sumarDias(hoy, -6), hoy];
   const anterior = [desde, sumarDias(hoy, -7)];
   const [inicio, fin] = limites(desde, hoy);
-  const [cuentas, reservas, resenas, preguntas, fichas, ultimas, plataforma] = await Promise.all([
+  const [cuentas, reservas, resenas, preguntas, fichas, ultimas, plataforma, valoraciones] = await Promise.all([
     modelo.cuentas(inicio, fin), modelo.reservas(inicio, fin), modelo.resenas(inicio, fin), modelo.preguntasAsistente(inicio, fin),
-    modelo.profesionales(), modelo.ultimasCuentas(5), modelo.plataforma(),
+    modelo.profesionales(), modelo.ultimasCuentas(5), modelo.plataforma(), modelo.valoracionesAsistente(...limites(semana[0], hoy)),
   ]);
+  // SC-47: respuestas del asistente valoradas en los últimos 7 días y cuántas fueron útiles.
+  const contarValoracion = (valor) => valoraciones.find((fila) => fila.valoracion === valor)?._count._all ?? 0;
+  const asistente = { utiles: contarValoracion(1), valoradas: contarValoracion(1) + contarValoracion(-1) };
   const fuentes = {
     cuentas: [cuentas, (fila) => fechaEnChile(fila.fechaRegistro)],
     reservas: [reservas, (fila) => fechaEnChile(fila.fechaCreacion)],
@@ -85,11 +88,12 @@ async function dashboard(ahora = new Date()) {
   const cifras = Object.fromEntries(Object.entries(fuentes).map(([clave, [filas, diaDe]]) => [clave, {
     actual: contarEn(filas, diaDe, ...semana), anterior: contarEn(filas, diaDe, ...anterior),
   }]));
+  // Revisión del PO del 02-12-2026: también las preguntas al asistente de cada día (su propio gráfico de línea).
   const actividad = diasEntre(desde, hoy).map((fecha) => ({
-    fecha, cuentas: 0, reservas: 0, resenas: 0,
+    fecha, cuentas: 0, reservas: 0, resenas: 0, preguntas: 0,
   }));
   const porDia = new Map(actividad.map((dia) => [dia.fecha, dia]));
-  for (const clave of ['cuentas', 'reservas', 'resenas']) {
+  for (const clave of ['cuentas', 'reservas', 'resenas', 'preguntas']) {
     const [filas, diaDe] = fuentes[clave];
     for (const fila of filas) {
       const dia = porDia.get(diaDe(fila));
@@ -114,6 +118,7 @@ async function dashboard(ahora = new Date()) {
       id: fila.id, nombre: fila.nombre, fotoUrl: fotoUrlConClave(fila.id, claves.get(fila.id)), rol: fila.rol.nombre, activo: fila.activo, fechaRegistro: fila.fechaRegistro.toISOString(),
     })),
     plataforma: { ...plataforma, profesionales: fichas.length, verificados: fichas.filter((ficha) => ficha.verificado).length },
+    asistente,
   };
 }
 
@@ -165,9 +170,10 @@ async function reportes(dias, ahora = new Date()) {
   const agrupacion = dias > 120 ? 'mes' : 'semana';
   const [inicio, fin] = limites(desdeAnterior, hoy);
   const [inicioPeriodo, finPeriodo] = limites(desde, hoy);
-  const [cuentas, reservas, resenas, fichas, personas, plataforma] = await Promise.all([
+  const [cuentas, reservas, resenas, fichas, personas, plataforma, antes, gimnasios] = await Promise.all([
     modelo.cuentas(inicio, fin), modelo.reservas(inicio, fin), modelo.resenas(inicioPeriodo, finPeriodo), modelo.profesionales(),
-    modelo.personasPorFuncion(inicioPeriodo, finPeriodo, desde, hoy), modelo.plataforma(),
+    modelo.personasPorFuncion(inicioPeriodo, finPeriodo, desde, hoy), modelo.plataforma(), modelo.cuentasAntesDe(inicioPeriodo),
+    modelo.gimnasios(inicioPeriodo, finPeriodo),
   ]);
   const diaCuenta = (fila) => fechaEnChile(fila.fechaRegistro);
   const diaReserva = (fila) => fechaEnChile(fila.fechaCreacion);
@@ -183,6 +189,13 @@ async function reportes(dias, ahora = new Date()) {
     const grupo = indiceCrecimiento.get(grupoDe(diaCuenta(fila)));
     if (grupo && (fila.rol.nombre === 'usuario' || fila.rol.nombre === 'profesional')) grupo[fila.rol.nombre] += 1;
   }
+
+  // Revisión del PO del 02-12-2026: total de cuentas (de usuario y de profesional) al cerrar cada grupo.
+  let acumuladas = antes;
+  const acumulado = crecimiento.map(({ clave, desde: d, hasta: h, actual, usuario, profesional }) => {
+    acumuladas += usuario + profesional;
+    return { clave, desde: d, hasta: h, actual, total: acumuladas };
+  });
 
   const demanda = grupos(desde, hoy, agrupacion).map((grupo) => ({ ...marcarActual(grupo), confirmada: 0, pendiente: 0, cancelada: 0 }));
   const indiceDemanda = new Map(demanda.map((grupo) => [grupo.clave, grupo]));
@@ -208,6 +221,7 @@ async function reportes(dias, ahora = new Date()) {
       profesionalesNuevos: cuentasPeriodo.filter((fila) => fila.rol.nombre === 'profesional').length,
       usuariosActivos: plataforma.usuariosActivos,
       inactivas: plataforma.usuariosInactivos,
+      acumulado,
     },
     oferta: {
       embudo: {
@@ -237,6 +251,26 @@ async function reportes(dias, ahora = new Date()) {
       conCita: resenas.filter((r) => r.reservaId !== null).length,
     },
     uso: { ...personas, usuariosActivos: plataforma.usuariosActivos },
+    gimnasios: resumenGimnasios(gimnasios),
+  };
+}
+
+// Revisión del PO del 02-12-2026: los gimnasios del directorio (por comuna y tipo, su calificación en Google) y las
+// reseñas que las personas les dejaron en FitSearch durante el período.
+function resumenGimnasios({ activos, resenas }) {
+  const conGoogle = activos.filter((g) => g.calificacionGoogle != null && g.resenasGoogle > 0);
+  const distribucion = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+  for (const { puntaje } of resenas) distribucion[puntaje] += 1;
+  return {
+    activos: activos.length,
+    porComuna: ranking(contarPor(activos, (g) => g.comuna?.trim()), 'Otras comunas'),
+    porTipo: ranking(contarPor(activos, (g) => g.tipo ?? 'Sin tipo'), 'Otros tipos'),
+    conCalificacion: conGoogle.length,
+    promedioGoogle: conGoogle.length ? unDecimal(conGoogle.reduce((suma, g) => suma + Number(g.calificacionGoogle), 0) / conGoogle.length) : null,
+    resenasGoogle: conGoogle.reduce((suma, g) => suma + g.resenasGoogle, 0),
+    resenas: resenas.length,
+    promedio: resenas.length ? unDecimal(resenas.reduce((suma, r) => suma + r.puntaje, 0) / resenas.length) : null,
+    distribucion,
   };
 }
 

@@ -26,12 +26,15 @@ const fichaEsperada = {
   calificacion: { promedio: 4.5, total: 2 }, distanciaKm: null, esFavorito: true,
   // Experiencia (FS-HU-29) y precio referencial, vacíos si el profesional no los completó (09-11-2026).
   aniosExperiencia: null, formacion: [], atiendeA: [], registroSis: null, precioDesde: null,
+  // SC-49: sin otros lugares de atención además del principal.
+  lugares: [],
 };
 // En el buscador cada tarjeta trae además su presentación resumida (16-11-2026), su próxima hora libre y hasta tres
 // horas para elegir.
-const tarjetaEsperada = { ...fichaEsperada, presentacion: null, proximaHora: null, proximasHoras: [] };
+// SC-49: sin otros lugares, la tarjeta no trae agendas por lugar (revisión del 28-11-2026).
+const tarjetaEsperada = { ...fichaEsperada, presentacion: null, proximaHora: null, proximasHoras: [], agendas: [] };
 const filtrosPorDefecto = {
-  usuarioId: 1, q: '', especialidad: '', comuna: '', region: '', modalidad: '', calificacionMin: null, ubicacion: null,
+  usuarioId: 1, q: '', especialidad: '', comuna: '', region: '', modalidad: '', calificacionMin: null, soloVerificados: false, ubicacion: null,
   distanciaKm: null, orden: 'nombre', pagina: 1, limite: 12,
   // Momento actual en Chile para las horas libres y, sin filtro de disponibilidad, sin fecha límite.
   ahora: expect.objectContaining({ hoy: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }), conHorasHasta: null,
@@ -51,6 +54,17 @@ describe('GET /api/profesionales', () => {
     expect(res.body).toEqual({ profesionales: [tarjetaEsperada], pagina: 1, total: 1, totalPaginas: 1, hayMas: false });
     expect(JSON.stringify(res.body)).not.toMatch(/privado|usuarioId/);
     expect(modelo.listar).toHaveBeenCalledWith(filtrosPorDefecto);
+  });
+
+  // Revisión del PO del 01-12-2026: el mapa del buscador muestra todos los resultados, no solo los de la página.
+  test('/mapa entrega todos los profesionales de la búsqueda, sin página, con los mismos filtros', async () => {
+    modelo.listar.mockResolvedValue({ filas: [fila], total: 1 });
+    const res = await consulta('/api/profesionales/mapa').query({ especialidad: 'Nutrición', pagina: '4' });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ profesionales: [tarjetaEsperada], total: 1, maximo: 500 });
+    expect(modelo.listar).toHaveBeenCalledWith({ ...filtrosPorDefecto, especialidad: 'Nutrición', pagina: 1, limite: 500 });
+    // Como el buscador, es solo del usuario.
+    expect((await consulta('/api/profesionales/mapa', firmar('profesional'))).status).toBe(403);
   });
 
   // Pedido del PO del 16-11-2026: en el buscador la presentación va resumida; completa, solo en la ficha.
@@ -93,6 +107,18 @@ describe('GET /api/profesionales', () => {
     expect(res.body.profesionales).toHaveLength(12);
   });
 
+  // SC-47: la tarjeta de recomendación del asistente puede pedir solo los verificados.
+  test('SC-47: filtra solo los profesionales verificados y rechaza otro valor', async () => {
+    modelo.listar.mockResolvedValue({ filas: [{ ...fila, verificado: 1 }], total: 1 });
+    const res = await consulta('/api/profesionales').query({ especialidad: 'Nutrición', verificado: 'true', orden: 'calificacion', limite: '3' });
+    expect(res.status).toBe(200);
+    expect(modelo.listar).toHaveBeenCalledWith({
+      ...filtrosPorDefecto, especialidad: 'Nutrición', soloVerificados: true, orden: 'calificacion', limite: 3,
+    });
+    const invalida = await consulta('/api/profesionales').query({ verificado: 'si' });
+    expect(invalida.status).toBe(400);
+  });
+
   test('el Inicio pide los destacados con un límite menor', async () => {
     modelo.listar.mockResolvedValue({ filas: [fila], total: 9 });
     const res = await consulta('/api/profesionales?orden=destacados&limite=4');
@@ -132,19 +158,15 @@ describe('GET /api/profesionales', () => {
   });
 });
 
-test('GET /api/profesionales/filtros devuelve especialidades y comunas disponibles, agrupadas por región', async () => {
-  // «san antonio» se guardó sin mayúsculas: se muestra con su nombre oficial y en su región (14-11-2026).
-  modelo.filtros.mockResolvedValue({ especialidades: ['Kinesiología', 'Nutrición'], comunas: ['Ñuñoa', 'Providencia', 'san antonio'] });
+test('GET /api/profesionales/filtros devuelve especialidades y todo el catálogo territorial', async () => {
+  modelo.filtros.mockResolvedValue({ especialidades: ['Kinesiología', 'Nutrición'], comunas: ['Ñuñoa', 'san antonio'] });
   const res = await consulta('/api/profesionales/filtros');
   expect(res.status).toBe(200);
-  expect(res.body).toEqual({
-    especialidades: ['Kinesiología', 'Nutrición'],
-    regiones: [
-      { nombre: 'Valparaíso', comunas: ['San Antonio'] },
-      { nombre: 'Metropolitana', comunas: ['Ñuñoa', 'Providencia'] },
-    ],
-    comunas: ['Ñuñoa', 'Providencia', 'San Antonio'],
-  });
+  expect(res.body.especialidades).toEqual(['Kinesiología', 'Nutrición']);
+  expect(res.body.regiones).toHaveLength(16);
+  expect(res.body.comunas).toHaveLength(346);
+  expect(res.body.comunas).toEqual(expect.arrayContaining(['Arica', 'San Antonio', 'Ñuñoa', 'Antártica']));
+  expect(res.body.regiones.find(({ nombre }) => nombre === 'Metropolitana').comunas).toHaveLength(52);
 });
 
 test('GET /api/profesionales filtra por región y rechaza una que no existe', async () => {
@@ -240,4 +262,25 @@ test.each(['/api/profesionales', '/api/profesionales/filtros', '/api/profesional
 
 test('la entrega HU-03 no expone una consulta a Google Places', async () => {
   expect((await request(app).get('/api/google/profesionales?comuna=Melipilla')).status).toBe(404);
+});
+
+// SC-49 (revisión del 28-11-2026): con varios lugares, la tarjeta trae una agenda por lugar con sus próximas horas.
+test('GET /api/profesionales arma una agenda por lugar cuando el profesional atiende en varios', async () => {
+  const lugares = require('../../src/services/lugarAtencion.service');
+  jest.spyOn(lugares, 'lugaresDe').mockResolvedValueOnce(new Map([[1, [{ id: 4, nombre: 'Consultorio', comuna: 'San Antonio', direccion: 'Litoral 1051', ubicacionLat: -33.569, ubicacionLng: -71.604 }]]]));
+  modelo.listar.mockResolvedValue({ filas: [{ ...fila, proximaHora: '2026-12-01T09:00' }], total: 1 });
+  modelo.proximasHoras.mockResolvedValue([
+    { id: 50n, profesionalId: 1, fecha: '2026-12-01', horaInicio: '09:00', horaFin: '09:45', ubicacionId: null },
+    { id: 51n, profesionalId: 1, fecha: '2026-12-01', horaInicio: '16:00', horaFin: '16:45', ubicacionId: 4 },
+    { id: 52n, profesionalId: 1, fecha: '2026-12-02', horaInicio: '10:00', horaFin: '10:45', ubicacionId: null },
+  ]);
+  const res = await consulta('/api/profesionales');
+  expect(res.status).toBe(200);
+  const [tarjeta] = res.body.profesionales;
+  expect(tarjeta.proximasHoras.map((h) => h.id)).toEqual([50, 51, 52]);
+  expect(tarjeta.agendas).toEqual([
+    { id: null, nombre: 'Lugar principal', comuna: 'Melipilla', direccion: 'Av. Demo 123', horas: [
+      { id: 50, fecha: '2026-12-01', horaInicio: '09:00', horaFin: '09:45' }, { id: 52, fecha: '2026-12-02', horaInicio: '10:00', horaFin: '10:45' }] },
+    { id: 4, nombre: 'Consultorio', comuna: 'San Antonio', direccion: 'Litoral 1051', horas: [{ id: 51, fecha: '2026-12-01', horaInicio: '16:00', horaFin: '16:45' }] },
+  ]);
 });
