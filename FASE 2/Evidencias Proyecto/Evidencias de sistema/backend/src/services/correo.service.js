@@ -17,6 +17,9 @@ function faltantesSmtp() {
   return [!usuario && 'SMTP_USUARIO', (!contrasena || contrasena === 'CAMBIAR') && 'SMTP_CONTRASENA'].filter(Boolean);
 }
 
+// Dónde se configuran las variables, para los avisos de arranque y de los scripts (04-12-2026): con Docker no es backend/.env.
+const UBICACION_ENV = 'el .env (backend/.env sin Docker; el .env de «Evidencias de sistema» con Docker)';
+
 let transporte;
 function obtenerTransporte() {
   if (!transporte) {
@@ -244,4 +247,5 @@ const enviarAviso = async (datos) => enviar({ para: datos.para, ...contenidoAvis
 
 module.exports = {
   enviarRecuperacion, enviarAviso, enviar, contenidoRecuperacion, contenidoAviso, smtpConfigurado, faltantesSmtp, cerrarTransporte,
+  UBICACION_ENV,
 };

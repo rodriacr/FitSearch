@@ -35,6 +35,11 @@ describe('configuración pendiente', () => {
     expect(correo.smtpConfigurado()).toBe(true);
     expect(correo.faltantesSmtp()).toEqual([]);
   });
+
+  test('los avisos indican dónde va la configuración con y sin Docker', () => {
+    expect(correo.UBICACION_ENV).toMatch(/backend\/\.env sin Docker/);
+    expect(correo.UBICACION_ENV).toMatch(/«Evidencias de sistema» con Docker/);
+  });
 });
 
 describe('envío', () => {

@@ -98,7 +98,7 @@ async function principal() {
     throw Object.assign(new Error('Uso: --guardar <carpeta>, o --destinatario <correo> --enviar para enviar las muestras.'), { deUso: true });
   }
   if (!correo.smtpConfigurado()) {
-    throw Object.assign(new Error(`SMTP pendiente: falta ${correo.faltantesSmtp().join(' y ')} en backend/.env. No se envió ningún correo.`), { deUso: true });
+    throw Object.assign(new Error(`SMTP pendiente: falta ${correo.faltantesSmtp().join(' y ')} en ${correo.UBICACION_ENV}. No se envió ningún correo.`), { deUso: true });
   }
   const correos = await armar(para);
   try {

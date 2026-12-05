@@ -22,9 +22,11 @@
 .admin__filtros { display: flex; gap: 8px; flex-wrap: wrap; margin: 24px 0; }
 .admin__estado-cuenta { display: grid; gap: 8px; width: 220px; max-width: 100%; margin-bottom: 20px; }
 .admin__estado-cuenta select { width: 100%; min-height: 44px; }
-.admin__busqueda { display: grid; gap: 8px; }
+/* minmax(0, 1fr) y min-width: 0 dejan que el campo se achique en el celular: sin ellos la columna medía lo que el campo
+   y el botón juntos (482 px) y Verificaciones, Profesionales, Usuarios y Contenido se salían 109 px de una pantalla de 390 px. */
+.admin__busqueda { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .admin__busqueda > div { display: flex; gap: 8px; }
-.admin__busqueda input { flex: 1; }
+.admin__busqueda input { flex: 1; min-width: 0; }
 .admin__lista { padding: 0; list-style: none; }
 .admin__fila { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
 .admin__fila h2, .admin__fila p { margin: 0 0 4px; }
