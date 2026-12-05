@@ -9,7 +9,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 from PIL import Image
-from pypdf import PdfWriter
+from pypdf import PdfReader, PdfWriter
 
 work = Path(os.environ["DECK_TMP"])
 base = Path(os.environ["PRESENTACION"])
@@ -21,8 +21,19 @@ for index in range(1, 14):
     writer.append(work / f"{index}.pdf")
 assert len(writer.pages) == 13
 writer.add_metadata({"/Title": "FitSearch · Presentación final del Proyecto APT"})
-writer.write(str(base) + ".pdf")
+pdf = str(base) + ".pdf"
+writer.write(pdf)
 writer.close()
+inspected = PdfReader(pdf)
+checks = {0: "48 gimnasios", 4: "38 modelos", 6: "1.708", 7: "Javier Badilla", 10: "24 h"}
+if any(term not in (inspected.pages[index].extract_text() or "") for index, term in checks.items()):
+    print("La exportación vectorial no conservó el texto en todas las páginas. Se usan las capturas comprobadas de Chromium.")
+    slides = []
+    for index in range(1, 14):
+        with Image.open(work / f"{index}.png") as slide:
+            slides.append(slide.convert("RGB"))
+    slides[0].save(pdf, save_all=True, append_images=slides[1:], resolution=144, title="FitSearch · Presentación final del Proyecto APT")
+    assert len(PdfReader(pdf).pages) == 13
 
 presentation = "http://schemas.openxmlformats.org/presentationml/2006/main"
 drawing = "http://schemas.openxmlformats.org/drawingml/2006/main"

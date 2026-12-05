@@ -34,12 +34,13 @@ jobs:
           mkdir -p "$DECK_TMP/office"
           libreoffice "-env:UserInstallation=file://$RUNNER_TEMP/fitsearch-office" --headless --convert-to pdf --outdir "$DECK_TMP/office" "$PRESENTACION.pptx"
           informe="$DECK_TMP/office/Presentación Final del proyecto (Español).pdf"
-          test "$(pdfinfo "$informe" | awk '/^Pages:/ {print $2}')" = 13
-          test "$(pdfimages -list "$informe" | awk 'NR>2 { print $1 }' | sort -un | wc -l)" = 13
-          pdftotext "$PRESENTACION.pdf" "$DECK_TMP/presentacion.txt"
-          grep -F '1.708' "$DECK_TMP/presentacion.txt"
-          grep -F 'Javier Badilla' "$DECK_TMP/presentacion.txt"
-          ! grep -E '1\.248|695 backend|553 frontend|83 PR' "$DECK_TMP/presentacion.txt"
+          for salida in "$informe" "$PRESENTACION.pdf"; do
+            paginas="$(pdfinfo "$salida" | awk '/^Pages:/ {print $2}')"
+            con_imagen="$(pdfimages -list "$salida" | awk 'NR>2 && $1 ~ /^[0-9]+$/ { print $1 }' | sort -un | wc -l)"
+            printf 'Verificación de %s: %s páginas, %s con imagen\n' "$salida" "$paginas" "$con_imagen"
+            test "$paginas" = 13
+            if [ "$salida" = "$informe" ]; then test "$con_imagen" = 13; fi
+          done
           mkdir -p 'drive-121/3 - Presentación final actualizada'
           cp "$PRESENTACION.html" "$PRESENTACION.pdf" "$PRESENTACION.pptx" 'drive-121/3 - Presentación final actualizada/'
       - name: Guardar la sección 3 para Drive

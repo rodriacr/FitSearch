@@ -24,6 +24,10 @@ async function render() {
       await active.waitFor({ state: 'visible' });
       await page.waitForFunction(n => document.querySelectorAll('.slide')[n - 1].classList.contains('active'), index);
       await active.locator('img').evaluateAll(images => Promise.all(images.map(image => image.decode())));
+      const visibleText = await active.innerText();
+      const required = { 1: '48 gimnasios', 5: '38 modelos', 6: '102 PR fusionados', 7: '1.708', 8: 'Javier Badilla', 10: '310 casos aprobados', 11: '24 h' };
+      if (required[index] && !visibleText.includes(required[index])) throw new Error('Falta texto visible en diapositiva ' + index);
+      if (/1\.248|280\s*\/\s*281|83 PR/.test(visibleText)) throw new Error('Cifra anterior en diapositiva ' + index);
       speakerNotes.push(await active.locator('aside.notes p').allTextContents());
       await page.screenshot({ path: path.join(work, index + '.png'), animations: 'disabled' });
       await page.pdf({ path: path.join(work, index + '.pdf'), preferCSSPageSize: true, printBackground: true, pageRanges: '1' });
