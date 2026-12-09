@@ -22,9 +22,12 @@ Configurar `RAILWAY_DOCKERFILE_PATH` como `backend/Dockerfile` o `frontend/Docke
 | `TRUST_PROXY` | `2`, para la cadena Railway → Nginx → API; la API debe permanecer privada |
 | `FRONTEND_URL` | Dirección HTTPS pública del frontend |
 | `RAILWAY_RUN_UID` | `0`, únicamente para preparar los permisos del volumen al arrancar |
-| `DOCUMENTS_STORAGE_DIR` | `/app/backend/storage/verificaciones/documentos`, dentro del volumen persistente existente |
+| `VERIFICATION_STORAGE_DIR` | `/app/backend/storage/verificaciones` |
+| `DOCUMENTS_STORAGE_DIR` | `/app/backend/storage/documentos` |
 
-Montar un volumen en `/app/backend/storage/verificaciones`. El script `backend/docker/iniciar.sh` asigna las carpetas de verificaciones y documentos, incluido su contenido, a `node` y baja los privilegios antes de aplicar migraciones o iniciar la API. Mantener `exec gosu` para que la API no se ejecute como root. En Docker local se conserva el usuario `node` y el arranque habitual. La comprobación de salud es `/api/salud`.
+Railway admite un solo volumen por servicio: montar el del backend en `/app/backend/storage`. Dentro quedan `verificaciones` y `documentos`. El script `backend/docker/iniciar.sh` crea ambas carpetas, asigna su contenido a `node` y baja los privilegios antes de aplicar migraciones o iniciar la API. Mantener `exec gosu` para que la API no se ejecute como root. En Docker local se conserva el usuario `node` y el arranque habitual. La comprobación de salud es `/api/salud`.
+
+Si el volumen existente estaba montado en `storage/verificaciones`, respaldarlo antes de cambiar su ruta. El cambio de montaje conserva el volumen, pero no reorganiza sus archivos: los archivos de verificación deben quedar dentro de `verificaciones/` y los documentos de usuario dentro de `documentos/` en la raíz del volumen. Si se usó `storage/verificaciones/documentos` como ubicación temporal, esa subcarpeta ya queda en `documentos/` al cambiar el montaje. Evitar subidas durante la reorganización y comprobar las descargas antes y después del redespliegue.
 
 Antes de cambiar de versión, respaldar MySQL y descargar cualquier documento que se haya guardado fuera del volumen. Usar el mismo commit para frontend y backend. La rama `main` contiene la versión final del proyecto; los ajustes de despliegue deben incorporarse a esa versión para evitar publicar una copia antigua.
 
@@ -41,6 +44,8 @@ Prisma exige que la dirección auxiliar sea distinta de `DATABASE_URL`, incluso 
 | `VITE_GOOGLE_CLIENT_ID` | ID público de Google, si se habilita ese acceso |
 
 Nginx genera su configuración al arrancar. Sustituye `BACKEND_UPSTREAM` y los servidores DNS detectados por su imagen (`NGINX_LOCAL_RESOLVERS`); conserva las variables propias de Nginx. Vuelve a resolver el destino cada diez segundos para admitir cambios de dirección del backend al desplegar. Sin configuración adicional, usa `backend:3000` para mantener la compatibilidad con Docker Compose.
+
+Si `NGINX_LOCAL_RESOLVERS` queda vacío, Nginx no puede arrancar porque la directiva `resolver` no tiene un servidor DNS válido. Revisar el error con `docker compose logs frontend` y comprobar los servidores de `/etc/resolv.conf` del contenedor y que siga habilitada su detección (`NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1`).
 
 Generar el dominio del frontend apuntando al puerto `8080`. Las llamadas `/api` pasan al backend por la red privada. Para Google, configurar también `GOOGLE_CLIENT_ID` en el backend y autorizar el origen HTTPS publicado en Google Cloud.
 
