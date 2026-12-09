@@ -443,7 +443,7 @@
 @media (max-width: 700px) {
   .pn-heroe { place-items: start stretch; align-content: center; }
   .pn-escena { width: 100%; aspect-ratio: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; padding: 0 var(--pn-margen); }
-  .pn-nombre { position: relative; grid-column: 1 / -1; order: 1; top: auto; margin: 0 calc(-1 * var(--pn-margen)); font-size: 21.5vw; }
+  .pn-nombre { position: relative; grid-column: 1 / -1; order: 1; top: auto; margin: 0 calc(-1 * var(--pn-margen)) 4vw; font-size: 21.5vw; }
   .pn-capa--notebook { display: none; }
   .pn-capa { position: relative; left: auto; top: auto; order: 2; width: auto; margin-top: -6vw; }
   .pn-capa--profesional { margin-top: 2vw; justify-self: end; width: 40vw; }
