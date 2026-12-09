@@ -439,13 +439,11 @@
   .pn-barra { width: calc(100% - 20px); }
   .pn-barra__cuenta { gap: 6px; }
 }
-/* En el celular la escena se ordena en columna: el nombre arriba, los dos celulares por delante y los datos debajo.
-   El bloque completo se centra en el alto de la pantalla: el nombre se separa de la barra y no queda un vacío abajo.
-   Si la pantalla es baja y el bloque no cabe, parte desde arriba como antes. */
+/* En móvil se centra el nombre con los celulares; los textos laterales quedan solo en escritorio. */
 @media (max-width: 700px) {
   .pn-heroe { place-items: start stretch; align-content: center; }
   .pn-escena { width: 100%; aspect-ratio: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; padding: 0 var(--pn-margen); }
-  .pn-nombre { position: relative; grid-column: 1 / -1; order: 1; top: auto; margin: 0 calc(-1 * var(--pn-margen)); font-size: 21.5vw; }
+  .pn-nombre { position: relative; grid-column: 1 / -1; order: 1; top: auto; margin: 0 calc(-1 * var(--pn-margen)) 4vw; font-size: 21.5vw; }
   .pn-capa--notebook { display: none; }
   .pn-capa { position: relative; left: auto; top: auto; order: 2; width: auto; margin-top: -6vw; }
   .pn-capa--profesional { margin-top: 2vw; justify-self: end; width: 40vw; }
@@ -454,11 +452,7 @@
   .pn-celular__pantalla { border-radius: 5.8vw; }
   .pn-sombra { bottom: -4vw; height: 6vw; }
   .pn-pausa { position: relative; left: auto; bottom: auto; transform: none; grid-column: 1 / -1; order: 3; justify-self: center; margin-top: 16px; }
-  .pn-datos {
-    position: relative; inset: auto; align-content: start;
-    gap: 14px clamp(16px, 5vw, 32px); margin: clamp(24px, 6vw, 38px) var(--pn-margen) 0;
-  }
-  .pn-dato { max-width: 24ch; font-size: clamp(14px, 3.7vw, 16px); line-height: 1.5; }
+  .pn-datos { display: none; }
   .pn-galeria { gap: 20px; }
   .pn-vistas { display: flex; flex-wrap: wrap; gap: 2px 4px; }
   .pn-vistas__opcion { min-height: 40px; padding: 6px 9px; }
