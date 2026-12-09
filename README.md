@@ -449,6 +449,8 @@ El avance se muestra frente a una meta general de 2.000 ml (`shared/reglas.json`
 
 ## Ejecución con Docker
 
+Para publicar estos contenedores en Railway, seguir la [guía de despliegue en Railway](FASE%202/Evidencias%20Proyecto/Evidencias%20de%20sistema/despliegue/RAILWAY.md).
+
 Levanta la aplicación completa en tres contenedores (FS-HU-11): **mysql** (MySQL 8.4), **backend** (API Node.js, sin privilegios) y **frontend** (build de Vite servido por Nginx sin privilegios, que reenvía `/api` al backend). Al arrancar, el backend aplica las migraciones pendientes de Prisma y carga los roles; no hace falta ejecutar `crear_base_datos.sql` ni `npm install`.
 
 Requisitos: Docker Engine con Docker Compose v2. En Windows, Docker Desktop exige Windows 10 22H2 (19045) o Windows 11; en versiones anteriores (por ejemplo Windows 10 LTSC 21H2) se usa Docker Engine dentro de una distribución Ubuntu de WSL 2. Detalle en el Manual Técnico de despliegue.
