@@ -145,7 +145,7 @@ npm run lint
 npm run build
 ```
 
-Los scripts `test:mysql:*` (acceso, agua, agenda, asistente, comidas, compartir, cuenta, especialidades, mejoras, peso, plan, planes-comida y planes-chat) requieren MySQL configurado y crean datos temporales de prueba que borran al terminar. Revisar su configuración antes de ejecutarlos; agenda puede intentar enviar avisos. `test:carga` requiere la API en ejecución, genera carga y datos temporales y termina con código 1 si no cumple o no logra limpiar. Ejecutarlos en un entorno de pruebas preparado, sin una demostración en curso.
+Los scripts `test:mysql:*` (acceso, agua, agenda, asistente, comidas, compartir, cuenta, especialidades, mejoras, peso, plan, planes-comida, planes-chat y publicar-horarios) requieren MySQL configurado y crean datos temporales de prueba que borran al terminar. Revisar su configuración antes de ejecutarlos; agenda puede intentar enviar avisos. `test:carga` requiere la API en ejecución, genera carga y datos temporales y termina con código 1 si no cumple o no logra limpiar. Ejecutarlos en un entorno de pruebas preparado, sin una demostración en curso.
 
 Integración continua (SC-41): cada PR y cada push a `main` corren `.github/workflows/pruebas.yml` en GitHub Actions: lint y Jest del backend; lint, Vitest y build del frontend; y, en un MySQL 8.4 vacío, todas las migraciones, la comparación con `schema.prisma`, los roles y los scripts `test:mysql:*`. El trabajo «Pruebas completas» resume los tres.
 
@@ -234,3 +234,14 @@ Integradas en `main` con los PR #85 a #91. El detalle de rutas y reglas está en
 Las seis migraciones del 24-11-2026 (`20261124120000` a `20261124160000`) se aplican con `npm run db:migrate`. Después de actualizar una copia local, correr `npm run db:generate` (o `npx prisma generate`) en `backend`. Una base que ya tiene estas migraciones no debe usarse con una rama anterior que no las tenga: `prisma migrate reset` o `migrate dev` en esa rama borrarían los datos.
 
 Estado de estas mejoras al 05-12-2026: SC-40 a SC-46 aceptadas en la Matriz de Control de Cambio, excepción a DoD-04 aceptada por el PO al cierre del Sprint 5 y defecto 56 corregido en el PR #112.
+
+## 13. Publicar horarios desde el asistente del profesional (SC-53, 11-12-2026)
+
+El PR #124 permitió que el asistente del profesional publicara horarios desde el chat. SC-53 lo deja así: el asistente prepara los bloques con las reglas de la agenda (futuros, hasta las 21:00, duración de 30, 45, 60 o 90 minutos, máximo 24, día sin bloqueo y lugar propio), pregunta lo que falte y los muestra bajo la respuesta; se publican solo cuando el profesional toca «Publicar horarios».
+
+| Parte | Detalle |
+|---|---|
+| Herramienta del modelo | `publicar_horarios` (fecha, horas, duración y lugar). Si el modelo la escribe como texto, se recupera y no se muestra |
+| Propuesta | `mensajes.plan_propuesto` con `tipo: horarios`, los bloques y los que chocan con horarios ya publicados. Sin migraciones |
+| Publicación | `POST /api/asistente/mensajes/:id/publicar-horarios`, solo rol profesional. La marca `plan_guardado_en` y los horarios se guardan en una transacción; un segundo intento responde 409; el aviso a la lista de espera sale después de guardar |
+| Comprobación | `publicarHorariosAsistente.test.js`, `asistenteHorarios.api.test.js`, `Asistente.test.jsx` y `npm run test:mysql:publicar-horarios` (también en la CI). Casos CP-311 a CP-317 de la Planilla |

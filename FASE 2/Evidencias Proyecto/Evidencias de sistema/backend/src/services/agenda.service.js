@@ -137,7 +137,8 @@ async function guardarDisponibilidad(usuarioId, id, datos, ahora = new Date()) {
 const aMinutos = (hora) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5));
 const aHora = (minutos) => `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`;
 // Serie de bloques de igual duración entre dos horas del mismo día. Lo que no alcanza para un bloque completo se ignora.
-async function guardarSerie(usuarioId, { fecha, horaInicio, horaFin, duracion, ubicacionId = null }, ahora = new Date(), tx = null) {
+// SC-53: el asistente del profesional la calcula antes de guardar, para mostrar los bloques y pedir la confirmación.
+function bloquesDeSerie({ fecha, horaInicio, horaFin, duracion }, ahora = new Date()) {
   if (!reglas.duraciones.includes(Number(duracion)))
     throw new ErrorHttp(400, `Elige una duración de ${reglas.duraciones.join(', ')} minutos`);
   validarHorario({ fecha, horaInicio, horaFin }, ahora);
@@ -149,6 +150,10 @@ async function guardarSerie(usuarioId, { fecha, horaInicio, horaFin, duracion, u
     throw new ErrorHttp(400, 'Entre esas horas no cabe un bloque completo de esa duración');
   if (bloques.length > reglas.serie.maxBloques)
     throw new ErrorHttp(400, `Publica hasta ${reglas.serie.maxBloques} bloques de una vez`);
+  return bloques;
+}
+async function guardarSerie(usuarioId, { fecha, horaInicio, horaFin, duracion, ubicacionId = null }, ahora = new Date(), tx = null) {
+  const bloques = bloquesDeSerie({ fecha, horaInicio, horaFin, duracion }, ahora);
   const { creados, omitidos } = await modelo.guardarSerie(usuarioId, bloques.map((b) => ({ ...b, ubicacionId })), ...(tx ? [tx] : []));
   if (creados.length && !tx) avisos.avisarHoraLiberada(creados[0].profesionalId);
   return {
@@ -315,6 +320,7 @@ module.exports = {
   esFuturo,
   listarDisponibilidad,
   guardarDisponibilidad,
+  bloquesDeSerie,
   guardarSerie,
   eliminarDisponibilidad,
   listarReservas,

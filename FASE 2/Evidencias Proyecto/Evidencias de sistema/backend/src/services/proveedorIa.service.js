@@ -137,8 +137,8 @@ ${contexto ? `Hoy: ${contexto}
 ` : ''}Su agenda (la lee FitSearch; tú no la ves):
 - Para cualquier pregunta sobre sus citas o reservas, también de seguimiento («¿y con ella?», «¿y la semana siguiente?»), usa la función ${CONSULTAR_AGENDA}; FitSearch responde con los datos exactos. Las fechas van en AAAA-MM-DD, calculadas desde hoy.
 - Nunca escribas citas, horarios, nombres de clientes ni cifras que FitSearch no te haya entregado. Si no sabes algo, dilo y ofrece consultarlo.
-- Si pide publicar horarios (también «hazlo tú» después de indicar el rango), usa publicar_horarios con la fecha, las horas en formato HH:MM y la duración de cada atención que haya indicado. Si falta un dato, no lo inventes: la aplicación le preguntará. Nunca uses esta función para preguntas como «¿cómo publico horarios?» ni para negar o cancelar una publicación.
-- Puedes publicar horarios: no respondas que careces de acceso. FitSearch comprobará que sean futuros, que el lugar sea suyo y que no se superpongan. No afirmes que ya publicaste: la confirmación la escribe FitSearch después de guardar.
+- Si pide publicar horarios (también «hazlo tú» después de indicar el rango, o al corregir una propuesta: «mejor hasta las 13»), usa publicar_horarios con la fecha, las horas en formato HH:MM, la duración de cada atención y el lugar que haya indicado en la conversación. Si falta un dato, no lo inventes: la aplicación le preguntará. Nunca uses esta función para preguntas como «¿cómo publico horarios?», para preguntas hipotéticas («¿cuántas me caben?») ni para negar o cancelar una publicación.
+- Puedes preparar horarios: no respondas que careces de acceso. FitSearch comprueba que sean futuros, que el lugar sea suyo y que no choquen, y le muestra los bloques con un botón «Publicar horarios»: se publican solo cuando él lo toca. Nunca afirmes que ya publicaste.
 - No escribas nombres de funciones, código ni JSON en el texto. Para navegar, llama a ir_a; para publicar, llama a publicar_horarios.
 
 Sus gráficos:
@@ -164,7 +164,7 @@ const HERRAMIENTAS_PROFESIONAL = [{
   type: 'function',
   function: {
     name: 'publicar_horarios',
-    description: 'Publica horarios cuando el profesional lo solicita, usando los datos explícitos de sus mensajes. Si falta fecha, horas, duración o lugar, FitSearch pregunta antes de guardar. Nunca para preguntas de uso ni para consultar reservas.',
+    description: 'Prepara los horarios que el profesional pide publicar, con los datos explícitos de sus mensajes; FitSearch le muestra los bloques y él los publica con un botón. Si falta fecha, horas, duración o lugar, FitSearch le pregunta. Nunca para preguntas de uso, preguntas hipotéticas ni para consultar reservas.',
     parameters: {
       type: 'object',
       properties: {
@@ -715,17 +715,23 @@ async function pedirAlProveedor(cuerpo) {
 }
 
 // Texto o acción final de la respuesta, igual si llegó completa o en vivo.
+// PR #124: a veces el modelo escribe la llamada como texto («ir_a({"destino":"agenda"})») en vez de usar la función. Se
+// recupera la de navegar (con el resto del texto, por si el destino no es de ese espacio) y la de publicar horarios, que
+// solo prepara una propuesta; la llamada nunca se muestra en el chat.
+const LLAMADA_ESCRITA = /\b(ir_a|publicar_horarios)\s*\(\s*(\{[^{}]*\})\s*\)/;
+const LLAMADA_PARCIAL = /\b(ir_a|publicar_horarios|consultar_agenda|mostrar_graficos)\s*\([\s\S]*$/;
+function llamadaEscrita(texto) {
+  const escrita = texto.match(LLAMADA_ESCRITA);
+  if (!escrita) return null;
+  let datos;
+  try { datos = JSON.parse(escrita[2]); } catch { return null; /* Una instrucción incompleta nunca se ejecuta. */ }
+  if (!datos || typeof datos !== 'object' || Array.isArray(datos)) return null;
+  if (escrita[1] === 'publicar_horarios') return { publicacion: datos };
+  return typeof datos.destino === 'string' ? { irA: datos.destino, texto: limpiar(texto.replace(escrita[0], '')) } : null;
+}
 function resultadoDe(texto, llamadas) {
-  const accion = leerAccion(llamadas);
-  if (!accion && typeof texto === 'string') {
-    const escrita = texto.match(/\bir_a\s*\(\s*(\{[^{}]*\})\s*\)/);
-    if (escrita) {
-      try {
-        const { destino } = JSON.parse(escrita[1]);
-        if (typeof destino === 'string') return { irA: destino, texto: '' };
-      } catch { /* Una instrucción incompleta nunca se ejecuta. */ }
-    }
-  }
+  const accion = leerAccion(llamadas) ?? (typeof texto === 'string' ? llamadaEscrita(texto) : null);
+  if (accion?.irA && 'texto' in accion) return accion;
   if (accion?.irA) return { ...accion, texto: typeof texto === 'string' ? limpiar(texto) : '' };
   if (accion) return accion;
   if (typeof texto !== 'string' || !limpiar(texto)) return { texto: RESPUESTA_DE_RESPALDO };
@@ -744,7 +750,7 @@ async function consultarProveedor(mensajes, especialidades, perfil, espacio) {
 const MARCAS_FINALES = [MARCA, MARCA_GIMNASIOS, MARCA_SEGUIR];
 const empiezaMarca = (texto) => MARCAS_FINALES.some((marca) => marca.startsWith(texto) || texto.startsWith(marca));
 function visibleParcial(texto) {
-  let parcial = texto.replace(/<think>[\s\S]*?(<\/think>|$)/gi, '').replace(/\bir_a\s*\([\s\S]*$/, '');
+  let parcial = texto.replace(/<think>[\s\S]*?(<\/think>|$)/gi, '').replace(LLAMADA_PARCIAL, '');
   const corte = parcial.lastIndexOf('\n') + 1;
   const cabeza = sinTildes(parcial.slice(corte).replace(/^[ \t-]*/, '')).toUpperCase();
   if (cabeza && empiezaMarca(cabeza)) parcial = parcial.slice(0, corte);

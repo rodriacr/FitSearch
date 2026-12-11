@@ -20,8 +20,6 @@ const graficosAdmin = require('./graficosAdmin.service');
 const { temaPedido } = require('../utils/graficosPedidos');
 const agendaAsistente = require('./resumenAgenda.service');
 const publicarHorarios = require('./publicarHorariosAsistente.service');
-const agenda = require('./agenda.service');
-const avisos = require('./aviso.service');
 const graficosProfesional = require('./graficosProfesional.service');
 const { consultaAgendaDeTexto, temaGraficosProfesional } = require('../utils/agendaPedida');
 const contextoPlataforma = require('./contextoAdministrador.service');
@@ -93,17 +91,16 @@ const PREGUNTA_CORTA = 120;
 async function responderProfesional(usuarioId, mensajes, ahora, alTexto) {
   const opciones = { espacio: 'profesional', perfil: hoyEnPalabras(ahora) };
   const respuesta = alTexto ? await proveedor.responderEnVivo(mensajes, [], alTexto, opciones) : await proveedor.responder(mensajes, [], opciones);
+  // PR #124 y SC-53: si pidió publicar horarios, la respuesta propone los bloques y él los confirma con el botón
+  // «Publicar horarios» (publicarHorarios). Si falta un dato, se le pregunta; nunca se publica desde el chat.
   if (respuesta.publicacion) {
     if (!publicarHorarios.solicitaPublicacion(mensajes)) return {
-      respuesta: { remitente: 'asistente', contenido: 'Para publicar, indícame el día, las horas y la duración de cada atención. Si solo quieres revisar cómo se hace, entra a Agenda › Calendario › Publicar horarios.', fecha: new Date() },
+      respuesta: { remitente: 'asistente', contenido: `Para publicar, indícame el día, las horas y la duración de cada atención. Si solo quieres revisar cómo se hace, entra a Agenda › Calendario › Publicar horarios. ${publicarHorarios.AUN_SIN_PUBLICAR}`, especialidad: null, fecha: new Date() },
       comidasPedidas: null,
     };
-    const preparada = await publicarHorarios.preparar(usuarioId, respuesta.publicacion, ahora);
-    return {
-      respuesta: { remitente: 'asistente', contenido: preparada.contenido ?? '', fecha: new Date() },
-      comidasPedidas: null,
-      horariosPedidos: preparada.pedido ? { datos: preparada.pedido, ahora } : null,
-    };
+    const { contenido, planPropuesto } = await publicarHorarios.preparar(usuarioId, respuesta.publicacion, ahora);
+    // Un campo JSON de Prisma no acepta null directo: sin propuesta, el campo no se envía.
+    return { respuesta: { remitente: 'asistente', contenido, especialidad: null, ...(planPropuesto && { planPropuesto }), fecha: new Date() }, comidasPedidas: null };
   }
   const ultimo = mensajes.at(-1).contenido;
   const sinAccion = !respuesta.agenda && !respuesta.graficos && !respuesta.destino && ultimo.length <= PREGUNTA_CORTA;
@@ -199,24 +196,11 @@ async function responder(usuarioId, mensajes, ahora, alTexto, rol = 'usuario') {
 
 // Los alimentos y los mensajes se guardan en una sola transacción: si falla cualquier escritura no queda nada a medias,
 // y al reintentar no se duplican las comidas.
-async function guardar(usuarioId, { respuesta, comidasPedidas, horariosPedidos }, guardarMensajes) {
-  let profesionalAviso = null;
-  const resultado = await modelo.enTransaccion(async (tx) => {
-    if (horariosPedidos) {
-      try {
-        const publicados = await agenda.guardarSerie(usuarioId, horariosPedidos.datos, horariosPedidos.ahora, tx);
-        profesionalAviso = publicados.profesionalId ?? null;
-        respuesta = { ...respuesta, contenido: publicarHorarios.textoPublicados(publicados, horariosPedidos.datos) };
-      } catch (error) {
-        if (![400, 403, 404, 409].includes(error.estado)) throw error;
-        respuesta = { ...respuesta, contenido: `No publiqué horarios. ${error.message}.` };
-      }
-    }
+function guardar(usuarioId, { respuesta, comidasPedidas }, guardarMensajes) {
+  return modelo.enTransaccion(async (tx) => {
     const agregados = comidasPedidas ? await comidas.guardarDesdeAsistente(usuarioId, comidasPedidas, tx) : [];
     return guardarMensajes(agregados.length > 0 ? { ...respuesta, comidasAgregadas: agregados } : respuesta, tx);
-  }, ...(horariosPedidos ? [{ isolationLevel: 'ReadCommitted' }] : []));
-  if (profesionalAviso) avisos.avisarHoraLiberada(profesionalAviso);
-  return resultado;
+  });
 }
 const resumenConversacion = ({ id, titulo, fijada, fechaInicio, fechaActualizacion, mensajes = [] }) => ({
   id, titulo, fijada, fechaInicio, fechaActualizacion,
@@ -327,4 +311,13 @@ async function guardarPlan(usuarioId, id) {
   return { mensaje: mensaje(await modelo.mensajeDelAsistente(id, usuarioId)), destino };
 }
 
-module.exports = { estado, guardarPermisoPerfil, listar, obtener, iniciar, enviar, fijar, eliminar, actualizarMensaje, guardarPlan, fechaEnChile };
+// SC-53: publica los horarios que propuso una respuesta del asistente del profesional (una sola vez) y devuelve la
+// respuesta actualizada, con lo publicado y lo omitido por cruces.
+async function publicarHorariosPropuestos(usuarioId, id, ahora = new Date()) {
+  await publicarHorarios.publicar(usuarioId, id, ahora);
+  return { mensaje: mensaje(await modelo.mensajeDelAsistente(id, usuarioId)) };
+}
+
+module.exports = {
+  estado, guardarPermisoPerfil, listar, obtener, iniciar, enviar, fijar, eliminar, actualizarMensaje, guardarPlan, publicarHorariosPropuestos, fechaEnChile,
+};

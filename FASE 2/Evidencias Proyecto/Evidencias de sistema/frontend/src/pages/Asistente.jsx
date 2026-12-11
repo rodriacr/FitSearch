@@ -5,6 +5,7 @@ import Alerta from '../components/Alerta.jsx';
 import Icono from '../components/Icono.jsx';
 import { useSesion } from '../context/SesionContext.jsx';
 import GraficosRespuesta from '../components/asistente/GraficosRespuesta.jsx';
+import HorariosPropuestos from '../components/asistente/HorariosPropuestos.jsx';
 import PlanPropuesto from '../components/asistente/PlanPropuesto.jsx';
 import RecomendacionGimnasios from '../components/asistente/RecomendacionGimnasios.jsx';
 import RecomendacionProfesionales from '../components/asistente/RecomendacionProfesionales.jsx';
@@ -76,7 +77,9 @@ function Burbuja({
         {esAsistente && resumenDia && <ResumenDia resumen={resumenDia} />}
         {esAsistente && comidasAgregadas?.length > 0 && <ComidasAgregadas comidas={comidasAgregadas} />}
         {esAsistente && graficos && <GraficosRespuesta graficos={graficos} espacio={espacio} />}
-        {guardada && planPropuesto && <PlanPropuesto mensajeId={id} plan={planPropuesto} />}
+        {guardada && planPropuesto && (planPropuesto.tipo === 'horarios'
+          ? <HorariosPropuestos mensajeId={id} propuesta={planPropuesto} />
+          : <PlanPropuesto mensajeId={id} plan={planPropuesto} />)}
         {irA && (
           <Link to={irA.ruta} className="boton boton--secundario boton--compacto destino-ia">
             Ir a {irA.etiqueta}

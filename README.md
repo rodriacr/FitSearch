@@ -337,6 +337,16 @@ Antes de iniciar el backend, ejecutar `npm run db:generate` y `npm run db:migrat
 - Migraciones `20261126120000_mejora_asistente` (columnas `modalidad`, `criterio`, `resumen_dia` y `valoracion` en `mensajes`) y `20261126130000_permiso_perfil_asistente` (`permiso_perfil_ia` y `permiso_perfil_ia_fecha` en `usuarios`), con restricciones CHECK. DAS 1.42 (D48 a D50).
 - Evidencia: [Mejora del asistente de IA](FASE%202/Evidencias%20Proyecto/Evidencias%20de%20documentaci%C3%B3n/Plan%20de%20Pruebas/Mejora_Asistente_IA_2026-11-26.md).
 
+### Publicar horarios desde el asistente del profesional (SC-53, 11-12-2026)
+
+En `/profesional/asistente` el profesional puede pedir, por ejemplo, «Publica horarios el viernes de 10 a 14, de 60 minutos».
+
+- El asistente usa la función `publicar_horarios` y el backend **prepara** los bloques con las reglas de la agenda: horas futuras, hasta las 21:00, duración de 30, 45, 60 o 90 minutos, máximo 24 bloques, día sin bloqueo y un lugar del profesional. Si falta el día, las horas, la duración o el lugar (cuando tiene varios), lo pregunta; con un solo lugar o atención online no pregunta.
+- Bajo la respuesta aparece una tarjeta con los bloques; los que chocan con horarios ya publicados se ven tachados y se omiten. Nada se guarda hasta tocar **«Publicar horarios»**.
+- El botón llama a `POST /api/asistente/mensajes/:id/publicar-horarios` (solo rol profesional). La marca `plan_guardado_en` y los horarios se guardan en una sola transacción: un segundo intento responde 409 y, si la agenda rechaza el día (por ejemplo, porque se bloqueó después), no queda nada guardado. El aviso a la lista de espera sale después de guardar.
+- Las instrucciones («¿Cómo publico horarios?»), las negaciones y las preguntas hipotéticas no preparan horarios. Sin migraciones: la propuesta usa `mensajes.plan_propuesto`.
+- `npm run test:mysql:publicar-horarios` lo comprueba con MySQL real y corre en la CI. Evidencia: [Publicar horarios desde el asistente](FASE%202/Evidencias%20Proyecto/Evidencias%20de%20documentaci%C3%B3n/Plan%20de%20Pruebas/Asistente_Publicar_Horarios_MySQL_2026-12-11.json); casos CP-311 a CP-317 de la Planilla.
+
 ### Mejoras del feedback de una usuaria (SC-49, 27-11-2026)
 
 Una usuaria probó FitSearch y pidió doce mejoras, aprobadas por el PO (DAS 1.43, D51 a D56):
