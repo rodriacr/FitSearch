@@ -137,6 +137,9 @@ ${contexto ? `Hoy: ${contexto}
 ` : ''}Su agenda (la lee FitSearch; tú no la ves):
 - Para cualquier pregunta sobre sus citas o reservas, también de seguimiento («¿y con ella?», «¿y la semana siguiente?»), usa la función ${CONSULTAR_AGENDA}; FitSearch responde con los datos exactos. Las fechas van en AAAA-MM-DD, calculadas desde hoy.
 - Nunca escribas citas, horarios, nombres de clientes ni cifras que FitSearch no te haya entregado. Si no sabes algo, dilo y ofrece consultarlo.
+- Si pide publicar horarios (también «hazlo tú» después de indicar el rango), usa publicar_horarios con la fecha, las horas en formato HH:MM y la duración de cada atención que haya indicado. Si falta un dato, no lo inventes: la aplicación le preguntará. Nunca uses esta función para preguntas como «¿cómo publico horarios?» ni para negar o cancelar una publicación.
+- Puedes publicar horarios: no respondas que careces de acceso. FitSearch comprobará que sean futuros, que el lugar sea suyo y que no se superpongan. No afirmes que ya publicaste: la confirmación la escribe FitSearch después de guardar.
+- No escribas nombres de funciones, código ni JSON en el texto. Para navegar, llama a ir_a; para publicar, llama a publicar_horarios.
 
 Sus gráficos:
 - Si pregunta cómo va, pide su reporte, estadísticas o un gráfico, usa la función ${MOSTRAR_GRAFICOS} (usa ir_a con Reportes solo si pide ir a esa sección).
@@ -158,6 +161,23 @@ Forma de responder:
 - Breve: entre 2 y 6 frases, o una lista corta de pasos.
 - Solo texto simple: sin títulos, tablas ni negritas. Para listas, usa líneas que empiecen con "- ".`;
 const HERRAMIENTAS_PROFESIONAL = [{
+  type: 'function',
+  function: {
+    name: 'publicar_horarios',
+    description: 'Publica horarios cuando el profesional lo solicita, usando los datos explícitos de sus mensajes. Si falta fecha, horas, duración o lugar, FitSearch pregunta antes de guardar. Nunca para preguntas de uso ni para consultar reservas.',
+    parameters: {
+      type: 'object',
+      properties: {
+        fecha: { type: 'string', description: 'Fecha solicitada AAAA-MM-DD; considera hoy en Chile. Omite si falta.' },
+        horaInicio: { type: 'string', description: 'Inicio solicitado en HH:MM, formato de 24 horas.' },
+        horaFin: { type: 'string', description: 'Término solicitado en HH:MM; por ejemplo 14 pm significa 14:00.' },
+        duracion: { type: 'integer', enum: [30, 45, 60, 90], description: 'Minutos de cada atención, solo si el profesional lo indicó. Omite si falta.' },
+        lugar: { type: 'string', description: 'Nombre del lugar elegido por el profesional; omite si no indicó uno.' },
+      },
+      additionalProperties: false,
+    },
+  },
+}, {
   type: 'function',
   function: {
     name: CONSULTAR_AGENDA,
@@ -544,6 +564,15 @@ function leerAccion(llamadas) {
     const texto = (valor) => (typeof valor === 'string' && valor.trim() ? valor.trim().slice(0, 80) : null);
     return { busquedaGimnasios: { comuna: texto(argumentos.comuna), tipo: texto(argumentos.tipo), dia: DIAS_SEMANA.includes(argumentos.dia) ? argumentos.dia : null } };
   }
+  const publicacion = lista.find((item) => item?.function?.name === 'publicar_horarios');
+  if (publicacion) {
+    try {
+      const datos = JSON.parse(publicacion.function.arguments || '{}');
+      return { publicacion: datos && typeof datos === 'object' && !Array.isArray(datos) ? datos : {} };
+    } catch {
+      return { publicacion: {} };
+    }
+  }
   const agenda = lista.find((item) => item?.function?.name === CONSULTAR_AGENDA);
   if (agenda) {
     try {
@@ -688,6 +717,15 @@ async function pedirAlProveedor(cuerpo) {
 // Texto o acción final de la respuesta, igual si llegó completa o en vivo.
 function resultadoDe(texto, llamadas) {
   const accion = leerAccion(llamadas);
+  if (!accion && typeof texto === 'string') {
+    const escrita = texto.match(/\bir_a\s*\(\s*(\{[^{}]*\})\s*\)/);
+    if (escrita) {
+      try {
+        const { destino } = JSON.parse(escrita[1]);
+        if (typeof destino === 'string') return { irA: destino, texto: '' };
+      } catch { /* Una instrucción incompleta nunca se ejecuta. */ }
+    }
+  }
   if (accion?.irA) return { ...accion, texto: typeof texto === 'string' ? limpiar(texto) : '' };
   if (accion) return accion;
   if (typeof texto !== 'string' || !limpiar(texto)) return { texto: RESPUESTA_DE_RESPALDO };
@@ -706,7 +744,7 @@ async function consultarProveedor(mensajes, especialidades, perfil, espacio) {
 const MARCAS_FINALES = [MARCA, MARCA_GIMNASIOS, MARCA_SEGUIR];
 const empiezaMarca = (texto) => MARCAS_FINALES.some((marca) => marca.startsWith(texto) || texto.startsWith(marca));
 function visibleParcial(texto) {
-  let parcial = texto.replace(/<think>[\s\S]*?(<\/think>|$)/gi, '');
+  let parcial = texto.replace(/<think>[\s\S]*?(<\/think>|$)/gi, '').replace(/\bir_a\s*\([\s\S]*$/, '');
   const corte = parcial.lastIndexOf('\n') + 1;
   const cabeza = sinTildes(parcial.slice(corte).replace(/^[ \t-]*/, '')).toUpperCase();
   if (cabeza && empiezaMarca(cabeza)) parcial = parcial.slice(0, corte);
@@ -842,6 +880,7 @@ function terminar(ultimo, resultado, especialidades, espacio = 'usuario') {
     const nota = extraerEspecialidad(extraerGimnasios(sinSeguir).texto, []).texto;
     return { contenido: agregarAvisos(ultimo, nota || `Te llevo a ${destino.etiqueta}.`), especialidad: null, gimnasios: false, destino: destino.clave, ...conSugerencias(sugerencias) };
   }
+  if (resultado.publicacion && espacio === 'profesional') return { publicacion: resultado.publicacion };
   if (resultado.agenda && espacio === 'profesional') return { agenda: resultado.agenda === true ? { tipo: 'resumen' } : resultado.agenda };
   if ('graficos' in resultado && espacio === 'administrador') return { graficos: TEMAS_GRAFICOS.includes(resultado.graficos) ? resultado.graficos : 'semana' };
   if ('graficos' in resultado && espacio === 'profesional') return { graficos: TEMAS_GRAFICOS_PROFESIONAL.includes(resultado.graficos) ? resultado.graficos : 'resumen' };

@@ -19,6 +19,9 @@ const busquedaGimnasios = require('./busquedaGimnasios.service');
 const graficosAdmin = require('./graficosAdmin.service');
 const { temaPedido } = require('../utils/graficosPedidos');
 const agendaAsistente = require('./resumenAgenda.service');
+const publicarHorarios = require('./publicarHorariosAsistente.service');
+const agenda = require('./agenda.service');
+const avisos = require('./aviso.service');
 const graficosProfesional = require('./graficosProfesional.service');
 const { consultaAgendaDeTexto, temaGraficosProfesional } = require('../utils/agendaPedida');
 const contextoPlataforma = require('./contextoAdministrador.service');
@@ -90,6 +93,18 @@ const PREGUNTA_CORTA = 120;
 async function responderProfesional(usuarioId, mensajes, ahora, alTexto) {
   const opciones = { espacio: 'profesional', perfil: hoyEnPalabras(ahora) };
   const respuesta = alTexto ? await proveedor.responderEnVivo(mensajes, [], alTexto, opciones) : await proveedor.responder(mensajes, [], opciones);
+  if (respuesta.publicacion) {
+    if (!publicarHorarios.solicitaPublicacion(mensajes)) return {
+      respuesta: { remitente: 'asistente', contenido: 'Para publicar, indícame el día, las horas y la duración de cada atención. Si solo quieres revisar cómo se hace, entra a Agenda › Calendario › Publicar horarios.', fecha: new Date() },
+      comidasPedidas: null,
+    };
+    const preparada = await publicarHorarios.preparar(usuarioId, respuesta.publicacion, ahora);
+    return {
+      respuesta: { remitente: 'asistente', contenido: preparada.contenido ?? '', fecha: new Date() },
+      comidasPedidas: null,
+      horariosPedidos: preparada.pedido ? { datos: preparada.pedido, ahora } : null,
+    };
+  }
   const ultimo = mensajes.at(-1).contenido;
   const sinAccion = !respuesta.agenda && !respuesta.graficos && !respuesta.destino && ultimo.length <= PREGUNTA_CORTA;
   const tema = respuesta.graficos ?? (sinAccion ? temaGraficosProfesional(ultimo) : null);
@@ -184,11 +199,24 @@ async function responder(usuarioId, mensajes, ahora, alTexto, rol = 'usuario') {
 
 // Los alimentos y los mensajes se guardan en una sola transacción: si falla cualquier escritura no queda nada a medias,
 // y al reintentar no se duplican las comidas.
-function guardar(usuarioId, { respuesta, comidasPedidas }, guardarMensajes) {
-  return modelo.enTransaccion(async (tx) => {
+async function guardar(usuarioId, { respuesta, comidasPedidas, horariosPedidos }, guardarMensajes) {
+  let profesionalAviso = null;
+  const resultado = await modelo.enTransaccion(async (tx) => {
+    if (horariosPedidos) {
+      try {
+        const publicados = await agenda.guardarSerie(usuarioId, horariosPedidos.datos, horariosPedidos.ahora, tx);
+        profesionalAviso = publicados.profesionalId ?? null;
+        respuesta = { ...respuesta, contenido: publicarHorarios.textoPublicados(publicados, horariosPedidos.datos) };
+      } catch (error) {
+        if (![400, 403, 404, 409].includes(error.estado)) throw error;
+        respuesta = { ...respuesta, contenido: `No publiqué horarios. ${error.message}.` };
+      }
+    }
     const agregados = comidasPedidas ? await comidas.guardarDesdeAsistente(usuarioId, comidasPedidas, tx) : [];
     return guardarMensajes(agregados.length > 0 ? { ...respuesta, comidasAgregadas: agregados } : respuesta, tx);
-  });
+  }, ...(horariosPedidos ? [{ isolationLevel: 'ReadCommitted' }] : []));
+  if (profesionalAviso) avisos.avisarHoraLiberada(profesionalAviso);
+  return resultado;
 }
 const resumenConversacion = ({ id, titulo, fijada, fechaInicio, fechaActualizacion, mensajes = [] }) => ({
   id, titulo, fijada, fechaInicio, fechaActualizacion,

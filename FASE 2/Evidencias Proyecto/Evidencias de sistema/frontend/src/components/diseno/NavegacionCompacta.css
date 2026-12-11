@@ -120,7 +120,10 @@
   }
   .app .menu-lateral__enlace .notificaciones__contador {
     position: absolute; top: .1rem; inset-inline-start: calc(var(--ancho-columna-iconos) / 2 + .35rem);
-    margin: 0; min-width: 1rem; height: 1rem; font-size: .65rem;
+    inset-inline-end: auto; width: max-content; margin: 0; min-width: 1rem; height: 1rem; font-size: .65rem;
+  }
+  .app .navegacion-lateral--desplegada .menu-lateral__enlace .notificaciones__contador {
+    position: static; grid-area: 1 / 3; justify-self: end; margin-inline-end: .5rem;
   }
 
   .app .menu-lateral__fondo, .app .barra-inferior { display: none; }

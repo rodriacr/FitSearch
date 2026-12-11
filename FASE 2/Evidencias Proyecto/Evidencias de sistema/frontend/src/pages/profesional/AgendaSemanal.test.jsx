@@ -31,6 +31,24 @@ afterEach(() => {
 });
 
 describe('semana', () => {
+  test('el clic sigue las filas visibles aunque el calendario esté escalado', async () => {
+    simularApi({ '/api/agenda/semana': SEMANA, '/api/reservas': { reservas: [] } });
+    renderizarApp('/profesional/agenda');
+    await screen.findByRole('button', { name: 'Publicar horarios' });
+    const jueves = document.querySelectorAll('.semana__columna')[3];
+    const altoHora = parseFloat(document.querySelector('.semana').style.getPropertyValue('--alto-hora'));
+    const alto = altoHora * 13 + 24;
+    const estiloOriginal = window.getComputedStyle;
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((elemento) => {
+      const estilo = estiloOriginal(elemento);
+      return elemento === jueves ? new Proxy(estilo, { get: (objeto, propiedad) => propiedad === 'height' ? `${alto}px` : Reflect.get(objeto, propiedad) }) : estilo;
+    });
+    vi.spyOn(jueves, 'getBoundingClientRect').mockReturnValue({ top: 100, height: alto * 1.5 });
+    fireEvent.click(jueves, { clientY: 100 + (12 + altoHora * 2) * 1.5 + 1 });
+    expect(within(screen.getByRole('region', { name: 'Publicar horarios' })).getByLabelText('Desde')).toHaveValue('10:00');
+    vi.restoreAllMocks();
+  });
+
   test('muestra la semana con sus horarios, la lista de espera y lo que falta confirmar; confirmar avisa y recarga', async () => {
     let semana = SEMANA;
     const fetch = simularApi({
@@ -398,9 +416,9 @@ describe('estados, pestañas y reservas del día', () => {
     fireEvent.click(jueves, { clientY: 12 + altoHora * 1.25 });
     const panel = screen.getByRole('region', { name: 'Publicar horarios' });
     expect(within(panel).getByLabelText('Día')).toHaveValue('2099-10-15');
-    expect(jueves.querySelector('.horario--nuevo')).toHaveTextContent('09:00Nuevo horario');
+    expect(jueves.querySelector('.horario--nuevo')).toHaveTextContent('09:00–10:00Nuevo horario');
     fireEvent.change(within(panel).getByLabelText('Desde'), { target: { value: '09:30' } });
-    expect(jueves.querySelector('.horario--nuevo')).toHaveTextContent('09:30Nuevo horario');
+    expect(jueves.querySelector('.horario--nuevo')).toHaveTextContent('09:30–10:00Nuevo horario');
 
     await userEvent.click(screen.getByRole('button', { name: /^Ver las reservas del viernes 16 de octubre/ }));
     expect(screen.queryByRole('region', { name: 'Publicar horarios' })).not.toBeInTheDocument();

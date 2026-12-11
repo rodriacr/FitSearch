@@ -367,41 +367,39 @@ async function confirmarAsistencia(usuario, id, esFuturo) {
 }
 // Varios bloques del mismo día de una vez (p. ej., 09:00 a 13:00 en bloques de 45 minutos). Se publican los que no
 // chocan con otro horario y se informan los omitidos; si el día está bloqueado no se publica ninguno.
-async function guardarSerie(usuarioId, bloques) {
-  return prisma.$transaction(
-    async (tx) => {
-      const f = await propia(tx, usuarioId);
-      await bloquear(tx, f.id);
-      if (await enBloqueo(tx, f.id, bloques[0].fecha))
-        throw new ErrorHttp(
-          409,
-          'Ese día está bloqueado en tu agenda. Quita el bloqueo para publicar horarios',
+async function guardarSerie(usuarioId, bloques, transaccion = null) {
+  const guardar = async (tx) => {
+    const f = await propia(tx, usuarioId);
+    await bloquear(tx, f.id);
+    if (await enBloqueo(tx, f.id, bloques[0].fecha))
+      throw new ErrorHttp(
+        409,
+        'Ese día está bloqueado en tu agenda. Quita el bloqueo para publicar horarios',
+      );
+    await lugares.exigirPropio(tx, f.id, bloques[0].ubicacionId);
+    const creados = [];
+    const omitidos = [];
+    for (const datos of bloques) {
+      const choca = await SUPERPUESTOS(
+        tx,
+        f.id,
+        datos.fecha,
+        segundos(datos.horaInicio),
+        segundos(datos.horaFin),
+        0,
+      );
+      if (choca.length) omitidos.push(datos);
+      else
+        creados.push(
+          await tx.disponibilidad.create({
+            data: { ...datos, profesionalId: f.id },
+            include: ocupado,
+          }),
         );
-      await lugares.exigirPropio(tx, f.id, bloques[0].ubicacionId);
-      const creados = [];
-      const omitidos = [];
-      for (const datos of bloques) {
-        const choca = await SUPERPUESTOS(
-          tx,
-          f.id,
-          datos.fecha,
-          segundos(datos.horaInicio),
-          segundos(datos.horaFin),
-          0,
-        );
-        if (choca.length) omitidos.push(datos);
-        else
-          creados.push(
-            await tx.disponibilidad.create({
-              data: { ...datos, profesionalId: f.id },
-              include: ocupado,
-            }),
-          );
-      }
-      return { creados, omitidos };
-    },
-    { isolationLevel: 'ReadCommitted' },
-  );
+    }
+    return { creados, omitidos };
+  };
+  return transaccion ? guardar(transaccion) : prisma.$transaction(guardar, { isolationLevel: 'ReadCommitted' });
 }
 // Semana del calendario del profesional: sus horarios (también los ya pasados de esa semana), la reserva activa de cada
 // uno, los bloqueos que la tocan y cuántas personas esperan una hora.
