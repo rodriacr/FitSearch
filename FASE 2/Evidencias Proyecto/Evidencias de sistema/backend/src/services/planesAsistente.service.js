@@ -112,7 +112,8 @@ function formatear(planPropuesto, planGuardadoEn) {
 // dos pulsaciones seguidas no guardan dos copias; si crear el plan falla, la reserva se deshace.
 async function guardar(usuarioId, mensajeId) {
   const mensaje = await modelo.mensajeDelAsistente(mensajeId, usuarioId);
-  if (!mensaje?.planPropuesto?.tipo) throw new ErrorHttp(404, 'No encontramos ese plan en la conversación');
+  // SC-53: los horarios que propone el asistente del profesional también van en planPropuesto, pero no son un plan.
+  if (!['plan_comidas', 'plan_macros'].includes(mensaje?.planPropuesto?.tipo)) throw new ErrorHttp(404, 'No encontramos ese plan en la conversación');
   const { count } = await modelo.reservarGuardadoPlan(mensaje.id);
   if (!count) throw new ErrorHttp(409, 'Ya guardaste este plan');
   const { tipo, plan } = mensaje.planPropuesto;

@@ -60,4 +60,6 @@ async function actualizarMensaje(req, res) {
 
 async function guardarPlan(req, res) { res.json(await servicio.guardarPlan(req.usuario.id, Number(req.params.id))); }
 
-module.exports = { estado, guardarPermisoPerfil, listar, obtener, iniciar, enviar, fijar, eliminar, actualizarMensaje, guardarPlan };
+async function publicarHorarios(req, res) { res.json(await servicio.publicarHorariosPropuestos(req.usuario.id, Number(req.params.id))); }
+
+module.exports = { estado, guardarPermisoPerfil, listar, obtener, iniciar, enviar, fijar, eliminar, actualizarMensaje, guardarPlan, publicarHorarios };

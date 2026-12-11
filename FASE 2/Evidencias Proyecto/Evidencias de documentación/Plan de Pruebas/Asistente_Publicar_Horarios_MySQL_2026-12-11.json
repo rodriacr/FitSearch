@@ -1,0 +1,68 @@
+{
+  "fecha": "2026-12-11T05:48:08.886Z",
+  "alcance": "API Express, servicios y MySQL reales; profesional y usuario temporales propios; proveedor IA simulado; sin modificar cuentas existentes",
+  "casos": [
+    {
+      "caso": "El chat propone 3 bloques con el botón y no publica nada",
+      "resultado": {
+        "estado": 201,
+        "tipo": "horarios",
+        "bloques": 3,
+        "guardadoEn": null,
+        "enAgenda": 0
+      }
+    },
+    {
+      "caso": "Una cuenta de usuario no puede publicar la propuesta",
+      "resultado": 403
+    },
+    {
+      "caso": "Dos clics simultáneos publican una sola vez (200 y 409)",
+      "resultado": {
+        "estados": [
+          200,
+          409
+        ],
+        "enAgenda": [
+          "10:00",
+          "11:00",
+          "12:00"
+        ],
+        "reservado": true,
+        "publicados": 3
+      }
+    },
+    {
+      "caso": "La nueva propuesta marca los bloques que ya están publicados",
+      "resultado": [
+        true,
+        true,
+        false
+      ]
+    },
+    {
+      "caso": "Al publicar, los cruces se omiten y el resto se guarda",
+      "resultado": {
+        "estado": 200,
+        "publicados": [
+          {
+            "horaFin": "14:00",
+            "horaInicio": "13:00"
+          }
+        ],
+        "omitidos": 2,
+        "enAgenda": 4
+      }
+    },
+    {
+      "caso": "Si el día se bloqueó después de proponer, responde 409 y la transacción se revierte entera",
+      "resultado": {
+        "estado": 409,
+        "reservado": null,
+        "enAgenda": 4
+      }
+    }
+  ],
+  "resultado": "COMPROBADO",
+  "cuentasTemporalesEliminadas": true
+}

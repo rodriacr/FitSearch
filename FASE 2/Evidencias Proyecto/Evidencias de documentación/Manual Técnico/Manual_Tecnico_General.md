@@ -7,7 +7,7 @@ Versión 1.3 · corte 03-12-2026 · Duoc UC, sección 003D.
 - **Datos.** El esquema vigente tiene 38 modelos Prisma y 50 migraciones. Incluye documentación privada, lugares de atención, fotos y reseñas de gimnasios y datos de planes y opinión del asistente.
 - **Mapas.** `GET /api/profesionales/mapa` y `GET /api/establecimientos/mapa` consultan hasta 500 resultados con los filtros de la búsqueda. `GET /api/rutas` consulta OSRM. La lista se pagina por separado y conserva resaltada la ficha elegida.
 - **IA.** Configurar el proveedor y `IA_MODELO_RESPALDO` en el servidor. El usuario puede guardar planes, el profesional puede consultar su agenda y el administrador tiene acceso a indicadores agregados. Los endpoints verifican el rol y el acceso a los datos.
-- **Calidad.** 976 pruebas backend, 731 frontend y 15 scripts contra MySQL real. El [registro de cierre](../Plan%20de%20Pruebas/Cierre_Tecnico_FitSearch_2026-12-03.md) reúne los recorridos E2E y las capturas.
+- **Calidad.** 1027 pruebas backend, 734 frontend y 16 scripts contra MySQL real (al 11-12-2026, con SC-53). El [registro de cierre](../Plan%20de%20Pruebas/Cierre_Tecnico_FitSearch_2026-12-03.md) reúne los recorridos E2E y las capturas.
 
 Documento de instalación local, arquitectura, configuración, operación y pruebas. Complementa [Manual_Tecnico_Despliegue_Docker.docx](Manual_Tecnico_Despliegue_Docker.docx), versión 1.1, que describe los contenedores. El modelo de datos y las decisiones de arquitectura se mantienen en el DAS 1.44. La sección 12 conserva el registro de las mejoras del 24-11-2026.
 
@@ -145,11 +145,13 @@ npm run lint
 npm run build
 ```
 
-Los scripts `test:mysql:*` (acceso, agua, agenda, asistente, comidas, compartir, cuenta, especialidades, mejoras, peso, plan, planes-comida y planes-chat) requieren MySQL configurado y crean datos temporales de prueba que borran al terminar. Revisar su configuración antes de ejecutarlos; agenda puede intentar enviar avisos. `test:carga` requiere la API en ejecución, genera carga y datos temporales y termina con código 1 si no cumple o no logra limpiar. Ejecutarlos en un entorno de pruebas preparado, sin una demostración en curso.
+Los scripts `test:mysql:*` (acceso, agua, agenda, asistente, comidas, compartir, cuenta, especialidades, mejoras, peso, plan, planes-comida, planes-chat y publicar-horarios) requieren MySQL configurado y crean datos temporales de prueba que borran al terminar. Revisar su configuración antes de ejecutarlos; agenda puede intentar enviar avisos. `test:carga` requiere la API en ejecución, genera carga y datos temporales y termina con código 1 si no cumple o no logra limpiar. Ejecutarlos en un entorno de pruebas preparado, sin una demostración en curso.
 
 Integración continua (SC-41): cada PR y cada push a `main` corren `.github/workflows/pruebas.yml` en GitHub Actions: lint y Jest del backend; lint, Vitest y build del frontend; y, en un MySQL 8.4 vacío, todas las migraciones, la comparación con `schema.prisma`, los roles y los scripts `test:mysql:*`. El trabajo «Pruebas completas» resume los tres.
 
 Al cierre del 05-12-2026: la ejecución del 03-12-2026 aprobó 976 pruebas de backend, 731 de frontend y 15 scripts contra MySQL real (Plan de Pruebas 1.0.5). La Planilla registra 310 CP (CP-001 a CP-310), todos aprobados; CP-025 se aprobó el 03-12-2026 por reporte manual del PO. El Registro de Defectos tiene 60 y ninguno abierto: 58 corregidos y 2 cerrados (57 y 58). El 56 se corrigió en el PR #112, que aplica `effect` 3.22.1 a Prisma con un `override` acotado a `@prisma/config`; el 05-12-2026, `npm audit --omit=dev` no informa vulnerabilidades en el backend ni en el frontend. QA estándar: 21 OK, 11 NA y 24 sin registrar, que requieren la revisión manual descrita en `Plan de Pruebas/QA_Revision_Manual_Pendiente.md`.
+
+Al 11-12-2026, con SC-53 (PR #126): 1027 pruebas de backend, 734 de frontend y 16 scripts contra MySQL real, con `test:mysql:publicar-horarios`. La Planilla registra 317 CP (CP-001 a CP-317), todos aprobados, y el Registro de Defectos sigue con 60 y ninguno abierto.
 
 Al corte del 24-11-2026 (CI sobre `main` con los PR #84 a #91): backend 695 y frontend 553 pruebas aprobadas (63 archivos), lint y build correctos y los 13 scripts MySQL reales aprobados; con la corrección del defecto 59 el backend pasa a 696. La Planilla registra 281 CP (CP-001 a CP-281): 280 aprobados y CP-025 pendiente. El Registro de Defectos tiene 59: 56 corregidos (el 59: un deadlock de MySQL en el primer uso simultáneo del cupo del asistente respondía 500), 2 cerrados (57 y 58) y 1 abierto (56: vulnerabilidad de `effect`, que llega por la CLI de Prisma 6.19; afecta las migraciones y la generación del cliente, no las rutas de la API, y se corrige cuando Prisma 6 publique la versión que la actualiza).
 
@@ -234,3 +236,14 @@ Integradas en `main` con los PR #85 a #91. El detalle de rutas y reglas está en
 Las seis migraciones del 24-11-2026 (`20261124120000` a `20261124160000`) se aplican con `npm run db:migrate`. Después de actualizar una copia local, correr `npm run db:generate` (o `npx prisma generate`) en `backend`. Una base que ya tiene estas migraciones no debe usarse con una rama anterior que no las tenga: `prisma migrate reset` o `migrate dev` en esa rama borrarían los datos.
 
 Estado de estas mejoras al 05-12-2026: SC-40 a SC-46 aceptadas en la Matriz de Control de Cambio, excepción a DoD-04 aceptada por el PO al cierre del Sprint 5 y defecto 56 corregido en el PR #112.
+
+## 13. Publicar horarios desde el asistente del profesional (SC-53, 11-12-2026)
+
+El PR #124 permitió que el asistente del profesional publicara horarios desde el chat. SC-53 lo deja así: el asistente prepara los bloques con las reglas de la agenda (futuros, hasta las 21:00, duración de 30, 45, 60 o 90 minutos, máximo 24, día sin bloqueo y lugar propio), pregunta lo que falte y los muestra bajo la respuesta; se publican solo cuando el profesional toca «Publicar horarios».
+
+| Parte | Detalle |
+|---|---|
+| Herramienta del modelo | `publicar_horarios` (fecha, horas, duración y lugar). Si el modelo la escribe como texto, se recupera y no se muestra |
+| Propuesta | `mensajes.plan_propuesto` con `tipo: horarios`, los bloques y los que chocan con horarios ya publicados. Sin migraciones |
+| Publicación | `POST /api/asistente/mensajes/:id/publicar-horarios`, solo rol profesional. La marca `plan_guardado_en` y los horarios se guardan en una transacción; un segundo intento responde 409; el aviso a la lista de espera sale después de guardar |
+| Comprobación | `publicarHorariosAsistente.test.js`, `asistenteHorarios.api.test.js`, `Asistente.test.jsx` y `npm run test:mysql:publicar-horarios` (también en la CI). Casos CP-311 a CP-317 de la Planilla |

@@ -107,10 +107,11 @@ const fijar = (id, usuarioId, fijada) => prisma.conversacion.updateMany({ where:
 const mensajeDelAsistente = (id, usuarioId) => prisma.mensaje.findFirst({
   where: { id, remitente: 'asistente', conversacion: { usuarioId } }, select: MENSAJE,
 });
-const actualizarMensaje = (id, datos) => prisma.mensaje.update({ where: { id }, data: datos, select: MENSAJE });
+const actualizarMensaje = (id, datos, db = prisma) => db.mensaje.update({ where: { id }, data: datos, select: MENSAJE });
 // Pedido del 03-12-2026: reserva el guardado del plan que propuso una respuesta, de forma atómica (una sola vez; devuelve
-// { count: 0 } si ya estaba guardado), y la deshace si crear el plan falló.
-const reservarGuardadoPlan = (id, ahora = new Date()) => prisma.mensaje.updateMany({ where: { id, planGuardadoEn: null }, data: { planGuardadoEn: ahora } });
+// { count: 0 } si ya estaba guardado), y la deshace si crear el plan falló. SC-53: también reserva la publicación de los
+// horarios que propuso el asistente del profesional, dentro de su transacción (`db`).
+const reservarGuardadoPlan = (id, ahora = new Date(), db = prisma) => db.mensaje.updateMany({ where: { id, planGuardadoEn: null }, data: { planGuardadoEn: ahora } });
 const liberarGuardadoPlan = (id) => prisma.mensaje.update({ where: { id }, data: { planGuardadoEn: null }, select: { id: true } });
 
 // Permiso para usar el perfil en el asistente (SC-47) y los datos que se usan con él: nunca el nombre, el correo ni el

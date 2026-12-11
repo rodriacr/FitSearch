@@ -26,6 +26,7 @@
     "test:mysql:especialidades": "node scripts/probar-especialidades-mysql.js",
     "test:mysql:feedback": "node scripts/probar-feedback-mysql.js",
     "test:mysql:gimnasios": "node scripts/probar-gimnasios-mysql.js",
+    "test:mysql:publicar-horarios": "node scripts/probar-publicar-horarios-mysql.js",
     "test:carga": "node scripts/probar-carga.js",
     "lint": "eslint .",
     "db:generate": "prisma generate",

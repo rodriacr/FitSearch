@@ -708,3 +708,50 @@ describe('planes armados por el asistente', () => {
     expect(within(respuesta).queryByRole('button', { name: 'Guardar en Comidas' })).not.toBeInTheDocument();
   });
 });
+
+// PR #124 y SC-53: el asistente del profesional prepara horarios bajo su respuesta y él los publica con un botón.
+describe('horarios propuestos por el asistente del profesional', () => {
+  beforeEach(() => sessionStorage.setItem('fitsearch_sesion', JSON.stringify(SESION_PROFESIONAL)));
+  const PLAN = {
+    fecha: '2099-12-12', horaInicio: '10:00', horaFin: '13:00', duracion: 60, ubicacionId: null, lugar: 'Lugar principal',
+    bloques: [{ horaInicio: '10:00', horaFin: '11:00', ocupado: false }, { horaInicio: '11:00', horaFin: '12:00', ocupado: true }, { horaInicio: '12:00', horaFin: '13:00', ocupado: false }],
+  };
+  const conPropuesta = (rutas) => {
+    const simulado = simularAsistente({ rutas });
+    simulado.servidor.mensajes[5].push(mensajeDe(8, 'usuario', 'Publica horarios el 12 de diciembre de 10 a 13, de 60 minutos'), {
+      ...mensajeDe(9, 'asistente', 'Preparé 3 horarios para el sábado 12 de diciembre.'),
+      planPropuesto: { tipo: 'horarios', plan: PLAN, guardadoEn: null },
+    });
+    return simulado;
+  };
+
+  test('muestra los bloques y «Publicar horarios» los publica una vez y deja el resultado a la vista', async () => {
+    const resultado = { publicados: [{ horaInicio: '10:00', horaFin: '11:00' }, { horaInicio: '12:00', horaFin: '13:00' }], omitidos: [{ horaInicio: '11:00', horaFin: '12:00' }] };
+    const { fetch } = conPropuesta({
+      '/api/asistente/mensajes/9/publicar-horarios': () => [200, { mensaje: { id: 9, planPropuesto: { tipo: 'horarios', plan: { ...PLAN, resultado }, guardadoEn: hoy } } }],
+    });
+    renderizarApp('/profesional/asistente/5');
+    const respuesta = (await within(mensajes()).findByText(/Preparé 3 horarios/)).closest('.burbuja');
+    expect(within(respuesta).getByText('sábado 12 de diciembre, de 10:00 a 13:00')).toBeInTheDocument();
+    expect(within(respuesta).getByText('Horarios de 60 minutos · Lugar principal')).toBeInTheDocument();
+    const bloques = within(within(respuesta).getByRole('list', { name: 'Bloques propuestos' })).getAllByRole('listitem');
+    expect(bloques.map((b) => b.textContent)).toEqual(['10:00–11:00', '11:00–12:00 (ya tienes un horario a esa hora)', '12:00–13:00']);
+
+    await userEvent.click(within(respuesta).getByRole('button', { name: 'Publicar horarios' }));
+    expect(await within(respuesta).findByText('Publicaste 2 horarios')).toBeInTheDocument();
+    expect(within(respuesta).getByRole('link', { name: 'Ver en Agenda' })).toHaveAttribute('href', '/profesional/agenda');
+    expect(within(respuesta).getByText('Se omitieron por cruces con otros horarios: 11:00–12:00.')).toBeInTheDocument();
+    expect(within(respuesta).queryByRole('button', { name: 'Publicar horarios' })).not.toBeInTheDocument();
+    expect(llamadasA(fetch, '/api/asistente/mensajes/9/publicar-horarios')).toHaveLength(1);
+    expect(llamadasA(fetch, '/api/asistente/mensajes/9/publicar-horarios')[0][1].method).toBe('POST');
+  });
+
+  test('si la agenda no deja publicar, muestra el motivo y el botón sigue disponible', async () => {
+    conPropuesta({ '/api/asistente/mensajes/9/publicar-horarios': () => [409, { error: 'Ese día está bloqueado en tu agenda. Quita el bloqueo para publicar horarios' }] });
+    renderizarApp('/profesional/asistente/5');
+    const respuesta = (await within(mensajes()).findByText(/Preparé 3 horarios/)).closest('.burbuja');
+    await userEvent.click(within(respuesta).getByRole('button', { name: 'Publicar horarios' }));
+    expect(await within(respuesta).findByText(/Ese día está bloqueado en tu agenda/)).toBeInTheDocument();
+    expect(within(respuesta).getByRole('button', { name: 'Publicar horarios' })).toBeEnabled();
+  });
+});

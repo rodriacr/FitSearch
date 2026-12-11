@@ -21,4 +21,6 @@ router.delete('/conversaciones/:id', validadores.id, validar, controlador.elimin
 router.patch('/mensajes/:id', validadores.idMensaje, validadores.cambiosMensaje, validar, controlador.actualizarMensaje);
 // Pedido del 03-12-2026: guardar en Comidas el plan de macronutrientes o de comidas que armó el asistente del usuario.
 router.post('/mensajes/:id/guardar-plan', autorizarRoles('usuario'), validadores.idMensaje, validar, controlador.guardarPlan);
+// SC-53: publicar los horarios que propuso el asistente del profesional (el botón «Publicar horarios» de la respuesta).
+router.post('/mensajes/:id/publicar-horarios', autorizarRoles('profesional'), validadores.idMensaje, validar, controlador.publicarHorarios);
 module.exports = router;

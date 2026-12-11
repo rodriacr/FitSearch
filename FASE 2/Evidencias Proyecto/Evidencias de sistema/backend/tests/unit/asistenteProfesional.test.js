@@ -221,6 +221,23 @@ describe('proveedor del asistente del profesional', () => {
     const r = await preguntar('Llévame a publicar horarios');
     expect(r.destino).toBe('publicar_horarios');
     expect(r.contenido).not.toMatch(/ir_a|destino|\{/);
+    expect(r.contenido).toBe('Te llevo a la pantalla.');
+  });
+
+  test('una navegación escrita a un destino que no es de su espacio conserva el resto del texto', async () => {
+    ia.apiKey = 'clave-de-prueba';
+    jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(conTexto('Revisa tus reservas en Agenda. ir_a({"destino":"no_existe"})'));
+    const r = await preguntar('¿Dónde veo mis reservas?');
+    expect(r.destino).toBeUndefined();
+    expect(r.contenido).toBe('Revisa tus reservas en Agenda.');
+  });
+
+  test('publicar_horarios escrito como texto se recupera como propuesta y nunca se muestra (SC-53)', async () => {
+    ia.apiKey = 'clave-de-prueba';
+    const pedido = { fecha: '2026-12-12', horaInicio: '10:00', horaFin: '14:00', duracion: 60 };
+    jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(conTexto(`Listo. publicar_horarios(${JSON.stringify(pedido)})`));
+    expect(await preguntar('Publica horarios el 12 de diciembre de 10 a 14, de 60 minutos')).toEqual({ publicacion: pedido });
+    expect(proveedor.visibleParcial('Te preparo los horarios. publicar_horarios({"fecha":"2026-12')).toBe('Te preparo los horarios.');
   });
 
   test('las preguntas que propone para seguir salen del texto y quedan como sugerencias', async () => {

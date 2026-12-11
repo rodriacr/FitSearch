@@ -22,3 +22,5 @@ export const actualizarMensaje = (id, cambios) => solicitar(`/asistente/mensajes
 export const guardarPermisoPerfil = (permiso) => solicitar('/asistente/permiso-perfil', { metodo: 'PUT', cuerpo: { permiso } });
 // Pedido del 03-12-2026: guarda en Comidas el plan que armó el asistente. Devuelve { mensaje, destino }.
 export const guardarPlanAsistente = (id) => solicitar(`/asistente/mensajes/${id}/guardar-plan`, { metodo: 'POST' });
+// SC-53: publica los horarios que propuso el asistente del profesional. Devuelve { mensaje } con lo publicado y lo omitido.
+export const publicarHorariosAsistente = (id) => solicitar(`/asistente/mensajes/${id}/publicar-horarios`, { metodo: 'POST' });
