@@ -538,7 +538,7 @@ La [revisión de cierre y sus evidencias](FASE%202/Evidencias%20Proyecto/Evidenc
 
 La versión de cierre y la actualización de la presentación se fusionaron en `main` con las comprobaciones de GitHub Actions aprobadas. [PR #106](https://github.com/rodriacr/FitSearch/pull/106) y [PR #107](https://github.com/rodriacr/FitSearch/pull/107).
 
-La Fase 3 reúne los tres diarios de reflexión y la presentación final de 19 diapositivas, ordenada según el formato de presentación final del docente: integrantes, descripción del proyecto, objetivos, alcances y limitaciones, metodología, cronograma, arquitectura, modelo de datos, tecnologías, demostración (con un código QR a la aplicación publicada en Railway), resultados obtenidos y obstáculos. [Presentación final en PowerPoint](FASE%203/Evidencias%20Grupales/Presentaci%C3%B3n%20Final%20del%20proyecto%20%28Espa%C3%B1ol%29.pptx).
+La Fase 3 reúne los tres diarios de reflexión y la presentación final de 19 diapositivas, ordenada según el formato de presentación final del docente: integrantes, descripción del proyecto, objetivos, alcances y limitaciones, metodología, cronograma, arquitectura, modelo de datos, tecnologías, demostración (con un código QR a la aplicación publicada en Railway), resultados obtenidos y obstáculos. [Presentación final en PowerPoint](FASE%203/Evidencias%20Grupales/Presentaci%C3%B3n%20Final%20del%20proyecto%20%28Espa%C3%B1ol%29.pptx), editable (textos, recuadros y líneas) y con fuentes de Windows para que se vea igual en cualquier equipo; en la misma carpeta están la versión PDF y la HTML.
 
 La fotografía de la validación con Javier Badilla está en la diapositiva 15. El Product Owner dio el visto bueno final a [SC-49](https://trello.com/c/wHzMT2Hi).
 
