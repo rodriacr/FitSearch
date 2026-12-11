@@ -80,7 +80,7 @@ const liberarUso = (usuarioId, fecha) => prisma.usoAsistente.updateMany({
 const contarFijadas = (usuarioId) => prisma.conversacion.count({ where: { usuarioId, fijada: true } });
 
 // Guardar alimentos pedidos en el chat junto con los mensajes (FS-HU-09): todo se confirma o nada.
-const enTransaccion = (trabajo) => prisma.$transaction(trabajo);
+const enTransaccion = (trabajo, opciones) => prisma.$transaction(trabajo, ...(opciones ? [opciones] : []));
 
 // La conversación nace con su primer mensaje y la respuesta: nunca quedan conversaciones vacías.
 // `db` es la transacción en curso, si la hay.

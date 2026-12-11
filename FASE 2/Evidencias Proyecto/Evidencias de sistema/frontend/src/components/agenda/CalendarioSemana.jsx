@@ -87,7 +87,10 @@ function VistaSemana({ datos, rango, ahora, dia, onDia, seleccionId, onElegirHor
     const caja = evento.currentTarget.getBoundingClientRect();
     const raiz = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     const margen = (parseFloat(getComputedStyle(evento.currentTarget).getPropertyValue('--margen-rejilla')) || 0.75) * raiz;
-    const minutos = rango.inicio + Math.floor(((evento.clientY - caja.top - margen) / altoHora) * 2) * 30;
+    const altoCss = parseFloat(getComputedStyle(evento.currentTarget).height);
+    const escala = caja.height > 0 && altoCss > 0 ? caja.height / altoCss : 1;
+    const altoVisible = caja.height > margen * 2 * escala ? (caja.height - margen * 2 * escala) / totalHoras : altoHora;
+    const minutos = rango.inicio + Math.floor(((evento.clientY - caja.top - margen * escala) / altoVisible) * 2 + 0.000001) * 30;
     if (minutos < rango.inicio || minutos >= rango.fin) return;
     const hora = aHora(minutos);
     if (`${fecha}T${hora}` <= ahora || bloqueoDe(fecha)) return;
@@ -142,7 +145,7 @@ function VistaSemana({ datos, rango, ahora, dia, onDia, seleccionId, onElegirHor
                     title={`${h.horaInicio}–${h.horaFin} · ${h.reserva ? `${h.reserva.usuario.nombre} · ` : ''}${ESTADOS[visible]}${lugar ? ` · ${lugar.nombre}` : ''}`}
                     style={{ top: posicion(aMinutos(h.horaInicio)), height: `calc(var(--alto-hora) * ${duracion / 60} - 2px)` }}
                     onClick={() => onElegirHorario(h)}>
-                    <span className="horario__hora">{h.horaInicio}</span>
+                    <span className="horario__hora">{h.horaInicio}–{h.horaFin}</span>
                     <span className="horario__quien">{h.reserva ? h.reserva.usuario.nombre : ESTADOS[visible]}</span>
                     <Detalles h={h} />
                   </button>
@@ -154,7 +157,7 @@ function VistaSemana({ datos, rango, ahora, dia, onDia, seleccionId, onElegirHor
                 return (
                   <span key={bloque.horaInicio} className={['horario', 'horario--nuevo', alto < BLOQUE_MINI ? 'horario--mini' : alto < BLOQUE_CORTO && 'horario--corto'].filter(Boolean).join(' ')}
                     aria-hidden="true" style={{ top: posicion(aMinutos(bloque.horaInicio)), height: `calc(var(--alto-hora) * ${duracion / 60} - 2px)` }}>
-                    <span className="horario__hora">{bloque.horaInicio}</span>
+                    <span className="horario__hora">{bloque.horaInicio}–{bloque.horaFin}</span>
                     <span className="horario__quien">Nuevo horario</span>
                   </span>
                 );

@@ -194,7 +194,7 @@ describe('proveedor del asistente del profesional', () => {
     const fetch = jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(llamada('consultar_agenda', JSON.stringify({ tipo: 'proximas', cliente: 'victoria' })));
     expect(await preguntar('tengo citas con victoria')).toEqual({ agenda: { tipo: 'proximas', cliente: 'victoria' } });
     const cuerpo = JSON.parse(fetch.mock.calls[0][1].body);
-    expect(cuerpo.tools.map((h) => h.function.name)).toEqual(['consultar_agenda', 'mostrar_graficos', 'ir_a']);
+    expect(cuerpo.tools.map((h) => h.function.name)).toEqual(['publicar_horarios', 'consultar_agenda', 'mostrar_graficos', 'ir_a']);
     expect(cuerpo.messages[0].content).toMatch(/Hoy: miércoles 2 de diciembre de 2026 \(2026-12-02\), 16:00 en Chile\./);
     expect(cuerpo.messages[0].content).toMatch(/usa la función consultar_agenda/);
   });
@@ -206,6 +206,21 @@ describe('proveedor del asistente del profesional', () => {
       .mockResolvedValueOnce(llamada('consultar_agenda', '{mal'));
     expect(await preguntar('¿Cómo voy?')).toEqual({ graficos: 'resumen' });
     expect(await preguntar('mi agenda')).toEqual({ agenda: {} });
+  });
+
+  test('publicar_horarios conserva la fecha y las horas indicadas por el profesional', async () => {
+    ia.apiKey = 'clave-de-prueba';
+    const pedido = { fecha: '2026-12-12', horaInicio: '10:00', horaFin: '14:00', duracion: 60 };
+    jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(llamada('publicar_horarios', JSON.stringify(pedido)));
+    expect(await preguntar('Publica horarios el 12 de diciembre de 10 a 14, de 60 minutos')).toEqual({ publicacion: pedido });
+  });
+
+  test('recupera la navegación escrita como código sin mostrarla en el chat', async () => {
+    ia.apiKey = 'clave-de-prueba';
+    jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(conTexto('Te llevo a la pantalla. ir_a({"destino":"publicar_horarios"})'));
+    const r = await preguntar('Llévame a publicar horarios');
+    expect(r.destino).toBe('publicar_horarios');
+    expect(r.contenido).not.toMatch(/ir_a|destino|\{/);
   });
 
   test('las preguntas que propone para seguir salen del texto y quedan como sugerencias', async () => {
